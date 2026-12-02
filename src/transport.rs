@@ -124,12 +124,19 @@ pub struct ReqwestTransport {
 }
 
 impl ReqwestTransport {
-    /// Builds a transport honouring the configured timeout.
+    /// Builds a transport honouring the configured timeout and proxy. Redirects are left to the client.
     pub fn new(configuration: &Configuration) -> Self {
-        let client = reqwest::Client::builder()
-            .timeout(configuration.timeout)
-            .build()
-            .unwrap_or_default();
+        let mut builder = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(configuration.timeout);
+        if let Some(proxy) = configuration
+            .proxy_url
+            .as_deref()
+            .and_then(|url| reqwest::Proxy::all(url).ok())
+        {
+            builder = builder.proxy(proxy);
+        }
+        let client = builder.build().unwrap_or_default();
         Self { client }
     }
 }

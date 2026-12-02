@@ -23,6 +23,13 @@ impl SpyTransport {
         })
     }
 
+    pub fn from_results(results: Vec<Result<HttpResponse, Error>>) -> Arc<Self> {
+        Arc::new(Self {
+            responses: Mutex::new(results.into()),
+            requests: Mutex::default(),
+        })
+    }
+
     pub fn count(&self) -> usize {
         self.requests.lock().unwrap().len()
     }

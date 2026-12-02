@@ -15,6 +15,7 @@ use crate::records::{
     RegisteredVehicleTrackSet,
 };
 use crate::relations::Relations;
+use crate::resilience::Stats;
 use crate::schema::SchemaRegistry;
 use crate::transport::HttpTransport;
 
@@ -97,6 +98,21 @@ impl Rdw {
     /// The underlying Socrata client.
     pub fn http(&self) -> &Arc<SocrataClient> {
         &self.client
+    }
+
+    /// Request statistics of the underlying client.
+    pub fn stats(&self) -> Stats {
+        self.client.stats()
+    }
+
+    /// Resets the statistics, which also restarts the request window.
+    pub fn reset_stats(&self) {
+        self.client.reset_stats();
+    }
+
+    /// Clears the session cookies of the underlying client.
+    pub fn reset_session(&self) {
+        self.client.reset_session();
     }
 
     fn builder<R: Record>(&self) -> QueryBuilder<R> {

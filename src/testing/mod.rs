@@ -8,8 +8,10 @@
 //! rdw-opendata = { version = "0.1", features = ["testing"] }
 //! ```
 
+mod fake_clock;
 mod fake_rdw;
 mod fake_transport;
 
+pub use fake_clock::FakeClock;
 pub use fake_rdw::FakeRdw;
 pub use fake_transport::{FakeTransport, RecordedRequest};

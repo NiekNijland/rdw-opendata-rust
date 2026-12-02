@@ -82,3 +82,7 @@ let metadata = rdw.raw_metadata(DatasetId::RegisteredVehicles).await?;
 # Ok(())
 # }
 ```
+
+## Resilience
+
+Retries, backoff, request delays, a request window, a proxy and request statistics are configured on `Configuration`. See [resilience](resilience.md).

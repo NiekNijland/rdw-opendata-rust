@@ -64,7 +64,7 @@ let rdw = Rdw::with_configuration(
 # let _ = rdw;
 ```
 
-HTTP 429 responses become `Error::RateLimit` with `retry_after` extracted from the `Retry-After` header. Any other non-2xx response becomes `Error::Http`.
+Retries, backoff, request delays, a request window, a proxy and `Rdw::stats()` are configured the same way; see `docs/resilience.md`. HTTP 429 is retried first and becomes `Error::RateLimit` (with `retry_after` extracted from the `Retry-After` header) only when the retries are exhausted. 404 and 410 become `Error::NotFound` and `Error::Gone`, any other non-2xx response becomes `Error::Http`. The defaults make a single attempt, as before.
 
 ## Highlights
 
