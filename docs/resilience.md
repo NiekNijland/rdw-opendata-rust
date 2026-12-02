@@ -5,7 +5,7 @@ weight: 13
 
 ## Options
 
-Every request goes through one transport that applies the same resilience options as the other MotorMonitor client packages. Set them on `Configuration` (the PHP package uses camelCase names for the same options).
+Every request goes through one transport that applies the same resilience options as the other client packages in this family. Set them on `Configuration` (the PHP package uses camelCase names for the same options).
 
 ```rust
 use rdw_opendata::{Configuration, Rdw};
