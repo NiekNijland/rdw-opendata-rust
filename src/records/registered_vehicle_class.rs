@@ -9,7 +9,7 @@ use crate::fields::RegisteredVehicleClassField;
 use crate::schema::{CastType, DatasetSchema, FieldDescriptor};
 
 /// Typed record for RDW dataset `kmfi-hrps`.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RegisteredVehicleClass {
     /// RDW field `kenteken`.
     pub license_plate: Option<String>,

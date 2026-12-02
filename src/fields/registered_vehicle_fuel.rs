@@ -210,42 +210,42 @@ impl Field for RegisteredVehicleFuelField {
 
     fn cast_type(self) -> CastType {
         match self {
-            Self::LicensePlate => CastType::String,
-            Self::SequenceNumber => CastType::String,
-            Self::FuelDescription => CastType::String,
-            Self::FuelConsumptionCombined => CastType::Decimal,
-            Self::Co2EmissionsCombined => CastType::Decimal,
-            Self::Co2EmissionsWeighted => CastType::Decimal,
-            Self::NoiseLevelDriving => CastType::Decimal,
-            Self::NoiseLevelStationary => CastType::Decimal,
-            Self::EmissionClass => CastType::String,
-            Self::EnvironmentalClassLight => CastType::String,
-            Self::EnvironmentalClassHeavy => CastType::String,
-            Self::ParticulateEmissionsLight => CastType::Decimal,
-            Self::ParticulateEmissionsHeavy => CastType::Decimal,
-            Self::NetMaximumPower => CastType::Decimal,
-            Self::NominalContinuousMaximumPower => CastType::Decimal,
-            Self::NoiseLevelRpm => CastType::Decimal,
-            Self::WltpParticulateEmissionsType1 => CastType::Decimal,
-            Self::WltpCo2EmissionsCombined => CastType::Decimal,
-            Self::WltpCo2EmissionsWeightedCombined => CastType::Decimal,
-            Self::WltpFuelConsumptionCombined => CastType::Decimal,
-            Self::WltpFuelConsumptionWeightedCombined => CastType::Decimal,
-            Self::WltpElectricConsumptionElectricOnly => CastType::Decimal,
-            Self::WltpRangeElectricOnly => CastType::Decimal,
-            Self::WltpElectricConsumptionExternalCharging => CastType::Decimal,
-            Self::WltpRangeExternalCharging => CastType::Decimal,
-            Self::MaximumPower15Minutes => CastType::Decimal,
-            Self::NetMaximumPowerElectric => CastType::Decimal,
-            Self::HybridElectricVehicleClass => CastType::String,
+            Self::LicensePlate
+            | Self::SequenceNumber
+            | Self::FuelDescription
+            | Self::EmissionClass
+            | Self::EnvironmentalClassLight
+            | Self::EnvironmentalClassHeavy
+            | Self::HybridElectricVehicleClass
+            | Self::ExhaustEmissionLevel
+            | Self::Co2EmissionClass => CastType::String,
+            Self::FuelConsumptionCombined
+            | Self::Co2EmissionsCombined
+            | Self::Co2EmissionsWeighted
+            | Self::NoiseLevelDriving
+            | Self::NoiseLevelStationary
+            | Self::ParticulateEmissionsLight
+            | Self::ParticulateEmissionsHeavy
+            | Self::NetMaximumPower
+            | Self::NominalContinuousMaximumPower
+            | Self::NoiseLevelRpm
+            | Self::WltpParticulateEmissionsType1
+            | Self::WltpCo2EmissionsCombined
+            | Self::WltpCo2EmissionsWeightedCombined
+            | Self::WltpFuelConsumptionCombined
+            | Self::WltpFuelConsumptionWeightedCombined
+            | Self::WltpElectricConsumptionElectricOnly
+            | Self::WltpRangeElectricOnly
+            | Self::WltpElectricConsumptionExternalCharging
+            | Self::WltpRangeExternalCharging
+            | Self::MaximumPower15Minutes
+            | Self::NetMaximumPowerElectric
+            | Self::FuelConsumptionWeightedCombined
+            | Self::ElectricityConsumptionWeightedCombined
+            | Self::RangeExternalChargeable
+            | Self::Range
+            | Self::ElectricityConsumptionFullyElectric => CastType::Decimal,
             Self::DeclaredMaximumSpeed => CastType::Integer,
-            Self::ExhaustEmissionLevel => CastType::String,
-            Self::Co2EmissionClass => CastType::String,
-            Self::FuelConsumptionWeightedCombined => CastType::Decimal,
-            Self::ElectricityConsumptionWeightedCombined => CastType::Decimal,
-            Self::RangeExternalChargeable => CastType::Decimal,
-            Self::Range => CastType::Decimal,
-            Self::ElectricityConsumptionFullyElectric => CastType::Decimal,
         }
     }
 }

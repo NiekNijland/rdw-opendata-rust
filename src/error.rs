@@ -70,7 +70,7 @@ pub enum Error {
 impl Error {
     /// Creates a client error without a status code.
     #[must_use]
-    pub fn client(message: impl Into<String>) -> Self {
+    pub fn client<S: Into<String>>(message: S) -> Self {
         Self::Client {
             message: message.into(),
             status: 0,
@@ -79,7 +79,7 @@ impl Error {
 
     /// Creates a client error with a status code.
     #[must_use]
-    pub fn client_with_status(message: impl Into<String>, status: u16) -> Self {
+    pub fn client_with_status<S: Into<String>>(message: S, status: u16) -> Self {
         Self::Client {
             message: message.into(),
             status,
@@ -89,19 +89,20 @@ impl Error {
     /// HTTP status code, when the error originated from an HTTP response.
     ///
     /// Transport failures report `0`.
+    #[must_use]
     pub fn status(&self) -> Option<u16> {
         match self {
-            Self::Http { status, .. } => Some(*status),
+            Self::Http { status, .. } | Self::Client { status, .. } => Some(*status),
             Self::RateLimit { .. } => Some(429),
             Self::NotFound { .. } => Some(404),
             Self::Gone { .. } => Some(410),
-            Self::Client { status, .. } => Some(*status),
             Self::Transport(_) => Some(0),
             _ => None,
         }
     }
 
     /// How long RDW asked the caller to wait, for rate limit errors.
+    #[must_use]
     pub fn retry_after(&self) -> Option<Duration> {
         match self {
             Self::RateLimit { retry_after, .. } => *retry_after,
@@ -110,21 +111,25 @@ impl Error {
     }
 
     /// Whether this is an HTTP 429 rate limit error.
+    #[must_use]
     pub fn is_rate_limit(&self) -> bool {
         matches!(self, Self::RateLimit { .. })
     }
 
     /// Whether this is an HTTP 404 or 410 error.
+    #[must_use]
     pub fn is_not_found(&self) -> bool {
         matches!(self, Self::NotFound { .. } | Self::Gone { .. })
     }
 
     /// Whether this is an HTTP 410 error.
+    #[must_use]
     pub fn is_gone(&self) -> bool {
         matches!(self, Self::Gone { .. })
     }
 
     /// The raw response body, for HTTP, 404, 410 and rate limit errors.
+    #[must_use]
     pub fn response_body(&self) -> Option<&str> {
         match self {
             Self::Http { body, .. }

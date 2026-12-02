@@ -1,0 +1,8 @@
+[default.extend-words]
+wheres = "wheres"
+ba = "ba"
+gti = "gti"
+GTI = "GTI"
+
+[files]
+extend-exclude = ["tests/fixtures/**", "Cargo.lock", "metadata/**", "schema/**", "src/fields/**", "src/records/**"]

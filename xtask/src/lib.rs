@@ -39,9 +39,10 @@ pub struct Generator {
 impl Generator {
     /// Creates a generator reading overrides from `overrides_directory` and
     /// metadata snapshots from `metadata_directory`.
-    pub fn new(
-        overrides_directory: impl Into<PathBuf>,
-        metadata_directory: impl Into<PathBuf>,
+    #[must_use]
+    pub fn new<O: Into<PathBuf>, M: Into<PathBuf>>(
+        overrides_directory: O,
+        metadata_directory: M,
     ) -> Self {
         Self {
             overrides_directory: overrides_directory.into(),
@@ -50,6 +51,10 @@ impl Generator {
     }
 
     /// Loads every dataset override file, sorted by record name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the directory or an override file is unreadable or invalid.
     pub fn load_overrides(&self) -> Result<Vec<DatasetOverrides>, GeneratorError> {
         let mut paths: Vec<PathBuf> = fs::read_dir(&self.overrides_directory)
             .map_err(|error| {
@@ -72,6 +77,10 @@ impl Generator {
     }
 
     /// Validates every dataset against its snapshot and renders all files.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when loading fails or an override disagrees with its snapshot.
     pub fn generate(&self) -> Result<Vec<GeneratedFile>, GeneratorError> {
         let datasets = self.load_overrides()?;
         let mut files = Vec::new();
@@ -126,6 +135,10 @@ impl Generator {
 }
 
 /// Writes generated files below `root`, creating directories as needed.
+///
+/// # Errors
+///
+/// Returns an error when a directory cannot be created or a file cannot be written.
 pub fn write_files(root: &Path, files: &[GeneratedFile]) -> io::Result<()> {
     for file in files {
         let path = root.join(&file.path);

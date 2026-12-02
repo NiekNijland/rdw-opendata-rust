@@ -9,7 +9,7 @@ use crate::fields::OdometerJudgementExplanationField;
 use crate::schema::{CastType, DatasetSchema, FieldDescriptor};
 
 /// Typed record for RDW dataset `jqs4-4kvw`.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct OdometerJudgementExplanation {
     /// RDW field `code_toelichting_tellerstandoordeel`.
     pub odometer_judgement_code: Option<String>,

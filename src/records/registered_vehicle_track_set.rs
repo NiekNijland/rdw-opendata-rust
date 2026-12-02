@@ -9,7 +9,7 @@ use crate::fields::RegisteredVehicleTrackSetField;
 use crate::schema::{CastType, DatasetSchema, FieldDescriptor};
 
 /// Typed record for RDW dataset `3xwf-ince`.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RegisteredVehicleTrackSet {
     /// RDW field `kenteken`.
     pub license_plate: Option<String>,

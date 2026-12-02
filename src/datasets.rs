@@ -45,6 +45,7 @@ impl DatasetId {
     ];
 
     /// The Socrata dataset id, for example `m9d7-ebf2`.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RegisteredVehicles => "m9d7-ebf2",
@@ -61,6 +62,10 @@ impl DatasetId {
     }
 
     /// Looks a dataset up by its Socrata id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DatasetIdNotFound`] when no dataset has this id.
     pub fn from_id(id: &str) -> Result<Self> {
         Self::ALL
             .into_iter()
@@ -69,6 +74,7 @@ impl DatasetId {
     }
 
     /// The camelCase public name, for example `registeredVehicles`.
+    #[must_use]
     pub const fn public_name(self) -> &'static str {
         match self {
             Self::RegisteredVehicles => "registeredVehicles",
@@ -88,8 +94,8 @@ impl DatasetId {
 }
 
 impl fmt::Display for DatasetId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.as_str())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 
@@ -108,11 +114,17 @@ pub struct DatasetRegistry;
 
 impl DatasetRegistry {
     /// Creates the registry.
+    #[must_use]
     pub fn new() -> Self {
         Self
     }
 
     /// Every registered dataset.
+    #[expect(
+        clippy::unused_self,
+        reason = "registry is an instance for API symmetry with SchemaRegistry"
+    )]
+    #[must_use]
     pub fn all(&self) -> Vec<DatasetDefinition> {
         DatasetId::ALL
             .into_iter()
@@ -124,6 +136,11 @@ impl DatasetRegistry {
     }
 
     /// Looks a dataset up by id.
+    #[expect(
+        clippy::unused_self,
+        reason = "registry is an instance for API symmetry with SchemaRegistry"
+    )]
+    #[must_use]
     pub fn get(&self, id: DatasetId) -> DatasetDefinition {
         DatasetDefinition {
             id,
@@ -132,6 +149,10 @@ impl DatasetRegistry {
     }
 
     /// Looks a dataset up by public name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::DatasetNameNotFound`] when no dataset has this public name.
     pub fn get_by_name(&self, public_name: &str) -> Result<DatasetDefinition> {
         DatasetId::ALL
             .into_iter()

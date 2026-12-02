@@ -1,6 +1,6 @@
 //! The HTTP seam: a small trait so tests can inject fakes, plus the default reqwest implementation.
 
-use std::future::Future;
+use std::fmt::Write as _;
 use std::pin::Pin;
 
 use crate::config::Configuration;
@@ -21,6 +21,7 @@ pub struct HttpRequest {
 
 impl HttpRequest {
     /// The full URL including the percent-encoded query string.
+    #[must_use]
     pub fn url(&self) -> String {
         let mut url = format!("{}/{}", self.base_url.trim_end_matches('/'), self.path);
         if !self.query.is_empty() {
@@ -36,11 +37,13 @@ impl HttpRequest {
     }
 
     /// Case-insensitive header lookup.
+    #[must_use]
     pub fn header(&self, name: &str) -> Option<&str> {
         find_header(&self.headers, name)
     }
 
     /// Value of the first query parameter with this name.
+    #[must_use]
     pub fn query_value(&self, name: &str) -> Option<&str> {
         self.query
             .iter()
@@ -62,7 +65,7 @@ pub struct HttpResponse {
 
 impl HttpResponse {
     /// Creates a response without headers.
-    pub fn new(status: u16, body: impl Into<String>) -> Self {
+    pub fn new<S: Into<String>>(status: u16, body: S) -> Self {
         Self {
             status,
             headers: Vec::new(),
@@ -72,12 +75,13 @@ impl HttpResponse {
 
     /// Adds a header.
     #[must_use]
-    pub fn with_header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+    pub fn with_header<S: Into<String>, T: Into<String>>(mut self, name: S, value: T) -> Self {
         self.headers.push((name.into(), value.into()));
         self
     }
 
     /// Case-insensitive header lookup.
+    #[must_use]
     pub fn header(&self, name: &str) -> Option<&str> {
         find_header(&self.headers, name)
     }
@@ -97,7 +101,7 @@ pub(crate) fn percent_encode(value: &str) -> String {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
             encoded.push(char::from(byte));
         } else {
-            encoded.push_str(&format!("%{byte:02X}"));
+            let _ = write!(encoded, "%{byte:02X}");
         }
     }
     encoded
@@ -125,6 +129,7 @@ pub struct ReqwestTransport {
 
 impl ReqwestTransport {
     /// Builds a transport honouring the configured timeout and proxy. Redirects are left to the client.
+    #[must_use]
     pub fn new(configuration: &Configuration) -> Self {
         let mut builder = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())

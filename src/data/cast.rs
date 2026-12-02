@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::schema::CastType;
 
 /// A cast value of any type, as returned by [`QueryBuilder::pluck`](crate::QueryBuilder::pluck).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FieldValue {
     /// Missing, empty or uncastable.
     Null,
@@ -67,6 +67,7 @@ pub fn to_string(raw: Option<&Value>) -> Option<String> {
 }
 
 /// Casts to an integer. Numeric strings and floats are truncated, anything else becomes `None`.
+#[must_use]
 pub fn to_integer(raw: Option<&Value>) -> Option<i64> {
     if is_missing(raw) {
         return None;
@@ -76,7 +77,7 @@ pub fn to_integer(raw: Option<&Value>) -> Option<i64> {
             number
                 .as_f64()
                 .filter(|float| float.is_finite())
-                .map(|float| float as i64)
+                .map(truncate_float)
         }),
         Value::String(text) => {
             let trimmed = text.trim_matches([' ', '\t', '\n', '\r', '\x0b', '\x0c']);
@@ -85,7 +86,7 @@ pub fn to_integer(raw: Option<&Value>) -> Option<i64> {
                     .parse::<f64>()
                     .ok()
                     .filter(|float| float.is_finite())
-                    .map(|float| float as i64)
+                    .map(truncate_float)
             })
         }
         _ => None,
@@ -93,6 +94,7 @@ pub fn to_integer(raw: Option<&Value>) -> Option<i64> {
 }
 
 /// Casts the `Ja`/`Nee` pair (case-insensitive) to a boolean.
+#[must_use]
 pub fn to_boolean(raw: Option<&Value>) -> Option<bool> {
     if is_missing(raw) {
         return None;
@@ -109,6 +111,7 @@ pub fn to_boolean(raw: Option<&Value>) -> Option<bool> {
 /// The value arrives as `2024-05-16` or `2024-05-16T00:00:00.000`. Only the
 /// first ten characters matter. Anything that is not an exact `Y-m-d`,
 /// including out-of-range days such as `2024-02-30`, becomes `None`.
+#[must_use]
 pub fn to_calendar_date(raw: Option<&Value>) -> Option<DateTime<Utc>> {
     if is_missing(raw) {
         return None;
@@ -124,13 +127,14 @@ pub fn to_calendar_date(raw: Option<&Value>) -> Option<DateTime<Utc>> {
         return None;
     }
     midnight_utc(
-        date_part[..4].parse().ok()?,
-        date_part[5..7].parse().ok()?,
-        date_part[8..10].parse().ok()?,
+        date_part.get(..4)?.parse().ok()?,
+        date_part.get(5..7)?.parse().ok()?,
+        date_part.get(8..10)?.parse().ok()?,
     )
 }
 
 /// Casts an eight digit `YYYYMMDD` value to midnight UTC.
+#[must_use]
 pub fn to_numeric_date(raw: Option<&Value>) -> Option<DateTime<Utc>> {
     if is_missing(raw) {
         return None;
@@ -140,10 +144,18 @@ pub fn to_numeric_date(raw: Option<&Value>) -> Option<DateTime<Utc>> {
         return None;
     }
     midnight_utc(
-        text[..4].parse().ok()?,
-        text[4..6].parse().ok()?,
-        text[6..8].parse().ok()?,
+        text.get(..4)?.parse().ok()?,
+        text.get(4..6)?.parse().ok()?,
+        text.get(6..8)?.parse().ok()?,
     )
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer truncation toward zero, saturating, is the documented cast"
+)]
+const fn truncate_float(float: f64) -> i64 {
+    float as i64
 }
 
 fn midnight_utc(year: i32, month: u32, day: u32) -> Option<DateTime<Utc>> {

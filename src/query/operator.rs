@@ -28,6 +28,7 @@ pub enum Operator {
 
 impl Operator {
     /// The SoQL spelling of the operator.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Equal => "=",
@@ -46,8 +47,8 @@ impl Operator {
 }
 
 impl fmt::Display for Operator {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.as_str())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 

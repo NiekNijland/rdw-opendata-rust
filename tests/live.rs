@@ -1,4 +1,5 @@
 //! Live tests against opendata.rdw.nl. Run with `cargo test -- --ignored`.
+#![cfg(test)]
 
 use rdw_opendata::Rdw;
 use rdw_opendata::fields::RegisteredVehicleField;

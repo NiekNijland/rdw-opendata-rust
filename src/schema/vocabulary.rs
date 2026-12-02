@@ -31,6 +31,7 @@ impl ValueVocabulary {
     ///
     /// Fails to compile in const context, or panics at runtime, when
     /// `values` is empty.
+    #[must_use]
     pub const fn closed(values: &'static [&'static str]) -> Self {
         assert!(
             !values.is_empty(),
@@ -48,6 +49,7 @@ impl ValueVocabulary {
     ///
     /// Fails to compile in const context, or panics at runtime, when
     /// `values` is empty.
+    #[must_use]
     pub const fn examples(values: &'static [&'static str]) -> Self {
         assert!(
             !values.is_empty(),
@@ -60,6 +62,10 @@ impl ValueVocabulary {
     }
 
     /// Fallible constructor for values that are not known at compile time.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidSchema`] when `values` is empty.
     pub fn try_new(values: &'static [&'static str], exhaustive: bool) -> Result<Self> {
         if values.is_empty() {
             return Err(Error::InvalidSchema(

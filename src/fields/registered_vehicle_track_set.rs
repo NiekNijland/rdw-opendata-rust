@@ -66,12 +66,11 @@ impl Field for RegisteredVehicleTrackSetField {
     fn cast_type(self) -> CastType {
         match self {
             Self::LicensePlate => CastType::String,
-            Self::SequenceNumber => CastType::Integer,
-            Self::IsBraked => CastType::Boolean,
-            Self::IsDriven => CastType::Boolean,
-            Self::TechnicalMaximumMass => CastType::Integer,
-            Self::TechnicalMaximumMassMinimum => CastType::Integer,
-            Self::TechnicalMaximumMassMaximum => CastType::Integer,
+            Self::SequenceNumber
+            | Self::TechnicalMaximumMass
+            | Self::TechnicalMaximumMassMinimum
+            | Self::TechnicalMaximumMassMaximum => CastType::Integer,
+            Self::IsBraked | Self::IsDriven => CastType::Boolean,
         }
     }
 }

@@ -1,3 +1,5 @@
+//! Curated per-dataset field overrides loaded from `schema/*.json`.
+
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
@@ -39,6 +41,8 @@ impl CastType {
         })
     }
 
+    /// Name of the matching `CastType` variant in the main crate.
+    #[must_use]
     pub(crate) fn variant(self) -> &'static str {
         match self {
             Self::String => "String",
@@ -51,16 +55,19 @@ impl CastType {
         }
     }
 
+    /// Rust type of the generated record property.
+    #[must_use]
     pub(crate) fn rust_type(self) -> &'static str {
         match self {
-            Self::String | Self::Decimal => "Option<String>",
+            Self::String | Self::Decimal | Self::Excluded => "Option<String>",
             Self::Integer => "Option<i64>",
             Self::Boolean => "Option<bool>",
             Self::CalendarDate | Self::NumericDate => "Option<DateTime<Utc>>",
-            Self::Excluded => "Option<String>",
         }
     }
 
+    /// Whether the cast produces a `DateTime<Utc>`.
+    #[must_use]
     pub(crate) fn is_date(self) -> bool {
         matches!(self, Self::CalendarDate | Self::NumericDate)
     }
@@ -78,11 +85,11 @@ pub struct Vocabulary {
 /// Maps a single RDW field to its public representation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FieldOverride {
-    /// Dutch snake_case RDW field name.
+    /// Dutch `snake_case` RDW field name.
     pub key: String,
-    /// PascalCase enum variant name.
+    /// `PascalCase` enum variant name.
     pub variant: String,
-    /// snake_case record property name.
+    /// `snake_case` record property name.
     pub property: String,
     /// Cast applied during hydration.
     pub cast: CastType,
@@ -92,6 +99,7 @@ pub struct FieldOverride {
 
 impl FieldOverride {
     /// Whether the field is part of the public API.
+    #[must_use]
     pub fn is_exposed(&self) -> bool {
         self.cast != CastType::Excluded
     }
@@ -112,65 +120,28 @@ pub struct DatasetOverrides {
 
 impl DatasetOverrides {
     /// Reads and validates one override file.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the file cannot be read, is not valid JSON, or
+    /// violates the override schema.
     pub fn load(path: &Path) -> Result<Self, GeneratorError> {
-        let invalid =
-            |reason: &str| GeneratorError::InvalidOverrides(path.to_path_buf(), reason.to_owned());
         let contents = fs::read_to_string(path)
             .map_err(|error| GeneratorError::Io(path.to_path_buf(), error.to_string()))?;
         let payload: Value =
-            serde_json::from_str(&contents).map_err(|error| invalid(&error.to_string()))?;
-        let text = |value: &Value, key: &str| -> Result<String, GeneratorError> {
-            value
-                .get(key)
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-                .ok_or_else(|| invalid(&format!("missing string \"{key}\"")))
-        };
-
-        let mut fields = Vec::new();
-        let raw_fields = payload
+            serde_json::from_str(&contents).map_err(|error| invalid(path, &error.to_string()))?;
+        let fields = payload
             .get("fields")
             .and_then(Value::as_array)
-            .ok_or_else(|| invalid("missing \"fields\" list"))?;
-        for raw in raw_fields {
-            let cast_name = text(raw, "cast")?;
-            let cast = CastType::parse(&cast_name)
-                .ok_or_else(|| invalid(&format!("unknown cast \"{cast_name}\"")))?;
-            let vocabulary = match raw.get("vocabulary") {
-                None | Some(Value::Null) => None,
-                Some(vocabulary) => {
-                    let values: Vec<String> = vocabulary
-                        .get("values")
-                        .and_then(Value::as_array)
-                        .ok_or_else(|| invalid("vocabulary needs \"values\""))?
-                        .iter()
-                        .filter_map(|value| value.as_str().map(str::to_owned))
-                        .collect();
-                    if values.is_empty() {
-                        return Err(invalid("vocabulary requires at least one value"));
-                    }
-                    Some(Vocabulary {
-                        exhaustive: vocabulary
-                            .get("exhaustive")
-                            .and_then(Value::as_bool)
-                            .unwrap_or(false),
-                        values,
-                    })
-                }
-            };
-            fields.push(FieldOverride {
-                key: text(raw, "key")?,
-                variant: text(raw, "variant")?,
-                property: text(raw, "property")?,
-                cast,
-                vocabulary,
-            });
-        }
+            .ok_or_else(|| invalid(path, "missing \"fields\" list"))?
+            .iter()
+            .map(|raw| parse_field(path, raw))
+            .collect::<Result<Vec<_>, _>>()?;
 
         let dataset = Self {
-            dataset_id: text(&payload, "dataset_id")?,
-            dataset_variant: text(&payload, "dataset_variant")?,
-            record: text(&payload, "record")?,
+            dataset_id: text(path, &payload, "dataset_id")?,
+            dataset_variant: text(path, &payload, "dataset_variant")?,
+            record: text(path, &payload, "record")?,
             fields,
         };
         dataset.assert_unique(path)?;
@@ -182,20 +153,23 @@ impl DatasetOverrides {
         let mut variants = HashSet::new();
         let mut properties = HashSet::new();
         for field in &self.fields {
-            for (seen, label, value) in [
-                (&mut keys, "key", &field.key),
-                (&mut variants, "variant", &field.variant),
-                (&mut properties, "property", &field.property),
-            ] {
-                if !seen.insert(value.clone()) {
-                    return Err(GeneratorError::InvalidOverrides(
-                        path.to_path_buf(),
-                        format!(
-                            "duplicate {label} \"{value}\" in dataset \"{}\"",
-                            self.dataset_id
-                        ),
-                    ));
-                }
+            let duplicate = if !keys.insert(&field.key) {
+                Some(("key", &field.key))
+            } else if !variants.insert(&field.variant) {
+                Some(("variant", &field.variant))
+            } else if !properties.insert(&field.property) {
+                Some(("property", &field.property))
+            } else {
+                None
+            };
+            if let Some((label, value)) = duplicate {
+                return Err(invalid(
+                    path,
+                    &format!(
+                        "duplicate {label} \"{value}\" in dataset \"{}\"",
+                        self.dataset_id
+                    ),
+                ));
             }
         }
         Ok(())
@@ -206,29 +180,81 @@ impl DatasetOverrides {
         self.fields.iter().filter(|field| field.is_exposed())
     }
 
-    /// snake_case module name shared by the field enum and the record file.
+    /// `snake_case` module name shared by the field enum and the record file.
+    #[must_use]
     pub fn module_name(&self) -> String {
         snake_case(&self.record)
     }
 
     /// Name of the generated field enum.
+    #[must_use]
     pub fn field_enum_name(&self) -> String {
         format!("{}Field", self.record)
     }
 }
 
+fn invalid(path: &Path, reason: &str) -> GeneratorError {
+    GeneratorError::InvalidOverrides(path.to_path_buf(), reason.to_owned())
+}
+
+fn text(path: &Path, value: &Value, key: &str) -> Result<String, GeneratorError> {
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| invalid(path, &format!("missing string \"{key}\"")))
+}
+
+fn parse_field(path: &Path, raw: &Value) -> Result<FieldOverride, GeneratorError> {
+    let cast_name = text(path, raw, "cast")?;
+    let cast = CastType::parse(&cast_name)
+        .ok_or_else(|| invalid(path, &format!("unknown cast \"{cast_name}\"")))?;
+    let vocabulary = match raw.get("vocabulary") {
+        None | Some(Value::Null) => None,
+        Some(vocabulary) => Some(parse_vocabulary(path, vocabulary)?),
+    };
+    Ok(FieldOverride {
+        key: text(path, raw, "key")?,
+        variant: text(path, raw, "variant")?,
+        property: text(path, raw, "property")?,
+        cast,
+        vocabulary,
+    })
+}
+
+fn parse_vocabulary(path: &Path, vocabulary: &Value) -> Result<Vocabulary, GeneratorError> {
+    let values: Vec<String> = vocabulary
+        .get("values")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid(path, "vocabulary needs \"values\""))?
+        .iter()
+        .filter_map(|value| value.as_str().map(str::to_owned))
+        .collect();
+    if values.is_empty() {
+        return Err(invalid(path, "vocabulary requires at least one value"));
+    }
+    Ok(Vocabulary {
+        exhaustive: vocabulary
+            .get("exhaustive")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        values,
+    })
+}
+
 /// Converts `PascalCase` or `camelCase` to `snake_case`.
-pub fn snake_case(value: &str) -> String {
-    let characters: Vec<char> = value.chars().collect();
+#[must_use]
+pub(crate) fn snake_case(value: &str) -> String {
     let mut result = String::new();
-    for (index, character) in characters.iter().enumerate() {
+    let mut previous: Option<char> = None;
+    for character in value.chars() {
         if character.is_uppercase()
-            && index > 0
-            && (characters[index - 1].is_lowercase() || characters[index - 1].is_ascii_digit())
+            && previous.is_some_and(|before| before.is_lowercase() || before.is_ascii_digit())
         {
             result.push('_');
         }
         result.extend(character.to_lowercase());
+        previous = Some(character);
     }
     result
 }

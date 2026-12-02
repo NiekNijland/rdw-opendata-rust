@@ -1,4 +1,10 @@
 //! `cargo xtask generate [--check]` regenerates `src/fields` and `src/records`.
+#![expect(
+    clippy::expect_used,
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "dev CLI"
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};

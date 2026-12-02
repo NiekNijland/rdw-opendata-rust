@@ -32,7 +32,8 @@ impl CastType {
         Self::Excluded,
     ];
 
-    /// The snake_case name used in the schema override files.
+    /// The `snake_case` name used in the schema override files.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::String => "string",

@@ -40,8 +40,7 @@ impl Field for OdometerJudgementExplanationField {
 
     fn cast_type(self) -> CastType {
         match self {
-            Self::OdometerJudgementCode => CastType::String,
-            Self::OdometerJudgementDescription => CastType::String,
+            Self::OdometerJudgementCode | Self::OdometerJudgementDescription => CastType::String,
         }
     }
 }

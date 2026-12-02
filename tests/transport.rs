@@ -1,4 +1,5 @@
 //! Tests for the HTTP seam types.
+#![cfg(test)]
 
 use rdw_opendata::{HttpRequest, HttpResponse, SoqlParams};
 

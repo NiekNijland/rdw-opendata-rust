@@ -53,21 +53,21 @@ impl Configuration {
 
     /// Sets the Socrata app token.
     #[must_use]
-    pub fn with_app_token(mut self, app_token: impl Into<String>) -> Self {
+    pub fn with_app_token<S: Into<String>>(mut self, app_token: S) -> Self {
         self.app_token = Some(app_token.into());
         self
     }
 
     /// Sets the base URL.
     #[must_use]
-    pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
+    pub fn with_base_url<S: Into<String>>(mut self, base_url: S) -> Self {
         self.base_url = base_url.into();
         self
     }
 
     /// Sets the user agent.
     #[must_use]
-    pub fn with_user_agent(mut self, user_agent: impl Into<String>) -> Self {
+    pub fn with_user_agent<S: Into<String>>(mut self, user_agent: S) -> Self {
         self.user_agent = user_agent.into();
         self
     }
@@ -95,7 +95,7 @@ impl Configuration {
 
     /// Replaces the extra default request headers.
     #[must_use]
-    pub fn with_default_headers<K, V>(mut self, headers: impl IntoIterator<Item = (K, V)>) -> Self
+    pub fn with_default_headers<K, V, S: IntoIterator<Item = (K, V)>>(mut self, headers: S) -> Self
     where
         K: Into<String>,
         V: Into<String>,
@@ -130,7 +130,7 @@ impl Configuration {
 
     /// Sets the proxy URL.
     #[must_use]
-    pub fn with_proxy_url(mut self, proxy_url: impl Into<String>) -> Self {
+    pub fn with_proxy_url<S: Into<String>>(mut self, proxy_url: S) -> Self {
         self.proxy_url = Some(proxy_url.into());
         self
     }
@@ -147,8 +147,9 @@ impl Configuration {
         }
 
         if let Some(proxy_url) = &self.proxy_url {
-            let url = reqwest::Url::parse(proxy_url)
-                .map_err(|_| Error::client("proxy_url must be a valid URL"))?;
+            let url = reqwest::Url::parse(proxy_url).map_err(|error| {
+                Error::client(format!("proxy_url must be a valid URL: {error}"))
+            })?;
             if !matches!(url.scheme(), "http" | "https" | "socks5") || url.host_str().is_none() {
                 return Err(Error::client(
                     "proxy_url must use http://, https:// or socks5:// with a host",

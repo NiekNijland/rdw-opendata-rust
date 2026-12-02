@@ -1,6 +1,7 @@
 //! Port of `SocrataClientTest`.
+#![cfg(test)]
 
-mod common;
+pub mod common;
 
 use std::time::Duration;
 

@@ -1,4 +1,5 @@
 //! Port of `DatasetSchemaTest`, `SchemaRegistryTest`, `ValueVocabularyTest` and `DatasetRegistryTest`.
+#![cfg(test)]
 
 use rdw_opendata::schema::{
     CastType, DatasetSchema, FieldDescriptor, SchemaRegistry, ValueVocabulary,
@@ -63,7 +64,7 @@ fn registers_all_ten_in_scope_datasets() {
     for id in DatasetId::ALL {
         let schema = registry.get(id);
         assert_eq!(schema.dataset_id, id);
-        assert!(!schema.fields.is_empty());
+        assert_ne!(schema.fields.len(), 0);
         schema
             .validate()
             .expect("generated schemas have unique keys");

@@ -279,6 +279,7 @@ impl RegisteredVehicleField {
 }
 
 impl Field for RegisteredVehicleField {
+    #[expect(clippy::too_many_lines, reason = "generated exhaustive table")]
     fn rdw_key(self) -> &'static str {
         match self {
             Self::LicensePlate => "kenteken",
@@ -371,6 +372,7 @@ impl Field for RegisteredVehicleField {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "generated exhaustive table")]
     fn name(self) -> &'static str {
         match self {
             Self::LicensePlate => "LicensePlate",
@@ -463,95 +465,96 @@ impl Field for RegisteredVehicleField {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "generated exhaustive table")]
     fn cast_type(self) -> CastType {
         match self {
-            Self::LicensePlate => CastType::String,
-            Self::VehicleType => CastType::String,
-            Self::Brand => CastType::String,
-            Self::CommercialName => CastType::String,
-            Self::GrossBpm => CastType::Decimal,
-            Self::Configuration => CastType::String,
-            Self::SeatCount => CastType::Integer,
-            Self::PrimaryColor => CastType::String,
-            Self::SecondaryColor => CastType::String,
-            Self::CylinderCount => CastType::Integer,
-            Self::EngineDisplacement => CastType::Integer,
-            Self::EmptyMass => CastType::Integer,
-            Self::PermittedMaximumMass => CastType::Integer,
-            Self::ReadyToDriveMass => CastType::Integer,
-            Self::MaximumUnbrakedTowingMass => CastType::Integer,
-            Self::MaximumBrakedTowingMass => CastType::Integer,
-            Self::IsWaitingForInspection => CastType::Boolean,
-            Self::CatalogPrice => CastType::Decimal,
-            Self::IsWamInsured => CastType::Boolean,
-            Self::MaximumDesignSpeed => CastType::Integer,
-            Self::LoadCapacity => CastType::Integer,
-            Self::SemiTrailerBrakedMass => CastType::Integer,
-            Self::TrailerAutonomousBrakedMass => CastType::Integer,
-            Self::TrailerCenterAxleBrakedMass => CastType::Integer,
-            Self::StandingPlaceCount => CastType::Integer,
-            Self::DoorCount => CastType::Integer,
-            Self::WheelCount => CastType::Integer,
-            Self::DistanceCouplingToRear => CastType::Integer,
-            Self::DistanceFrontToCoupling => CastType::Integer,
-            Self::AlternativeMaximumSpeed => CastType::Integer,
-            Self::Length => CastType::Integer,
-            Self::Width => CastType::Integer,
-            Self::EuropeanVehicleCategory => CastType::String,
-            Self::EuropeanVehicleCategoryAddition => CastType::String,
-            Self::EuropeanVariantCategoryAddition => CastType::String,
-            Self::ChassisNumberLocation => CastType::String,
-            Self::TechnicalMaximumMass => CastType::Integer,
-            Self::Type => CastType::String,
-            Self::GasInstallationType => CastType::String,
-            Self::TypeApprovalNumber => CastType::String,
-            Self::Variant => CastType::String,
-            Self::Execution => CastType::String,
-            Self::EuTypeApprovalChangeSequenceNumber => CastType::Integer,
-            Self::PowerToReadyMassRatio => CastType::Decimal,
-            Self::Wheelbase => CastType::Integer,
-            Self::IsExportRegistration => CastType::Boolean,
-            Self::HasOpenRecall => CastType::Boolean,
-            Self::IsTaxi => CastType::Boolean,
-            Self::MaximumCombinationMass => CastType::Integer,
-            Self::WheelchairPlaceCount => CastType::Integer,
-            Self::MaximumAssistiveSpeed => CastType::Integer,
-            Self::LastOdometerRegistrationYear => CastType::Integer,
-            Self::OdometerJudgement => CastType::String,
-            Self::OdometerJudgementCode => CastType::String,
-            Self::CanBeTransferred => CastType::Boolean,
-            Self::ApkExpiryDate => CastType::CalendarDate,
-            Self::RegistrationDate => CastType::CalendarDate,
-            Self::FirstAdmissionDate => CastType::CalendarDate,
-            Self::FirstNetherlandsRegistrationDate => CastType::CalendarDate,
-            Self::TachographExpiryDate => CastType::CalendarDate,
-            Self::MaximumFrontAxleLoad => CastType::Integer,
-            Self::BrakeSystemTypeCode => CastType::String,
-            Self::TrackChassisConfigurationCode => CastType::String,
-            Self::WheelbaseMinimum => CastType::Integer,
-            Self::WheelbaseMaximum => CastType::Integer,
-            Self::LengthMinimum => CastType::Integer,
-            Self::LengthMaximum => CastType::Integer,
-            Self::WidthMinimum => CastType::Integer,
-            Self::WidthMaximum => CastType::Integer,
-            Self::Height => CastType::Integer,
-            Self::HeightMinimum => CastType::Integer,
-            Self::HeightMaximum => CastType::Integer,
-            Self::OperationalMassMinimum => CastType::Integer,
-            Self::OperationalMassMaximum => CastType::Integer,
-            Self::TechnicalCouplingPointMass => CastType::Integer,
-            Self::TechnicalMaximumMassUpper => CastType::Integer,
-            Self::TechnicalMaximumMassLower => CastType::Integer,
-            Self::NetherlandsSubcategory => CastType::String,
-            Self::CouplingPointVerticalLoadTrailer => CastType::Integer,
-            Self::EfficiencyClassification => CastType::String,
-            Self::BpmDepreciationApprovalDate => CastType::CalendarDate,
-            Self::AverageLoadValue => CastType::Decimal,
-            Self::AerodynamicEquipment => CastType::String,
-            Self::AlternativeDriveAdditionalMass => CastType::Integer,
-            Self::HasExtendedCab => CastType::Boolean,
-            Self::LegalPassengerSeatCount => CastType::Integer,
-            Self::DesignationNumber => CastType::String,
+            Self::LicensePlate
+            | Self::VehicleType
+            | Self::Brand
+            | Self::CommercialName
+            | Self::Configuration
+            | Self::PrimaryColor
+            | Self::SecondaryColor
+            | Self::EuropeanVehicleCategory
+            | Self::EuropeanVehicleCategoryAddition
+            | Self::EuropeanVariantCategoryAddition
+            | Self::ChassisNumberLocation
+            | Self::Type
+            | Self::GasInstallationType
+            | Self::TypeApprovalNumber
+            | Self::Variant
+            | Self::Execution
+            | Self::OdometerJudgement
+            | Self::OdometerJudgementCode
+            | Self::BrakeSystemTypeCode
+            | Self::TrackChassisConfigurationCode
+            | Self::NetherlandsSubcategory
+            | Self::EfficiencyClassification
+            | Self::AerodynamicEquipment
+            | Self::DesignationNumber => CastType::String,
+            Self::GrossBpm
+            | Self::CatalogPrice
+            | Self::PowerToReadyMassRatio
+            | Self::AverageLoadValue => CastType::Decimal,
+            Self::SeatCount
+            | Self::CylinderCount
+            | Self::EngineDisplacement
+            | Self::EmptyMass
+            | Self::PermittedMaximumMass
+            | Self::ReadyToDriveMass
+            | Self::MaximumUnbrakedTowingMass
+            | Self::MaximumBrakedTowingMass
+            | Self::MaximumDesignSpeed
+            | Self::LoadCapacity
+            | Self::SemiTrailerBrakedMass
+            | Self::TrailerAutonomousBrakedMass
+            | Self::TrailerCenterAxleBrakedMass
+            | Self::StandingPlaceCount
+            | Self::DoorCount
+            | Self::WheelCount
+            | Self::DistanceCouplingToRear
+            | Self::DistanceFrontToCoupling
+            | Self::AlternativeMaximumSpeed
+            | Self::Length
+            | Self::Width
+            | Self::TechnicalMaximumMass
+            | Self::EuTypeApprovalChangeSequenceNumber
+            | Self::Wheelbase
+            | Self::MaximumCombinationMass
+            | Self::WheelchairPlaceCount
+            | Self::MaximumAssistiveSpeed
+            | Self::LastOdometerRegistrationYear
+            | Self::MaximumFrontAxleLoad
+            | Self::WheelbaseMinimum
+            | Self::WheelbaseMaximum
+            | Self::LengthMinimum
+            | Self::LengthMaximum
+            | Self::WidthMinimum
+            | Self::WidthMaximum
+            | Self::Height
+            | Self::HeightMinimum
+            | Self::HeightMaximum
+            | Self::OperationalMassMinimum
+            | Self::OperationalMassMaximum
+            | Self::TechnicalCouplingPointMass
+            | Self::TechnicalMaximumMassUpper
+            | Self::TechnicalMaximumMassLower
+            | Self::CouplingPointVerticalLoadTrailer
+            | Self::AlternativeDriveAdditionalMass
+            | Self::LegalPassengerSeatCount => CastType::Integer,
+            Self::IsWaitingForInspection
+            | Self::IsWamInsured
+            | Self::IsExportRegistration
+            | Self::HasOpenRecall
+            | Self::IsTaxi
+            | Self::CanBeTransferred
+            | Self::HasExtendedCab => CastType::Boolean,
+            Self::ApkExpiryDate
+            | Self::RegistrationDate
+            | Self::FirstAdmissionDate
+            | Self::FirstNetherlandsRegistrationDate
+            | Self::TachographExpiryDate
+            | Self::BpmDepreciationApprovalDate => CastType::CalendarDate,
         }
     }
 }

@@ -1,6 +1,9 @@
 //! Port of `RdwTest`.
+#![cfg(test)]
 
-mod common;
+pub mod common;
+
+use std::sync::Arc;
 
 use common::{SpyTransport, fixture_json};
 use rdw_opendata::records::{
@@ -141,7 +144,10 @@ async fn raw_rows_delegates_to_the_socrata_client() {
     let transport = SpyTransport::new(vec![common::json_response(
         &json!([{"kenteken": "AB-123-C"}]),
     )]);
-    let rdw = Rdw::with_transport(Configuration::default(), transport.clone());
+    let rdw = Rdw::with_transport(
+        Configuration::default(),
+        Arc::<SpyTransport>::clone(&transport),
+    );
 
     let rows = rdw
         .raw_rows(DatasetId::RegisteredVehicles, [("kenteken", "AB-123-C")])
@@ -159,7 +165,10 @@ async fn raw_metadata_delegates_to_the_socrata_client() {
         200,
         fixture_json("metadata_stub.json").to_string(),
     )]);
-    let rdw = Rdw::with_transport(Configuration::default(), transport.clone());
+    let rdw = Rdw::with_transport(
+        Configuration::default(),
+        Arc::<SpyTransport>::clone(&transport),
+    );
 
     let metadata = rdw
         .raw_metadata(DatasetId::RegisteredVehicles)

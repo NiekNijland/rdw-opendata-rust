@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use crate::data::Row;
@@ -17,8 +17,8 @@ pub struct RecordedRequest {
 
 #[derive(Debug, Default)]
 struct State {
-    rows: HashMap<String, Vec<Row>>,
-    failures: HashMap<String, Error>,
+    rows: BTreeMap<String, Vec<Row>>,
+    failures: BTreeMap<String, Error>,
     requests: Vec<RecordedRequest>,
 }
 
@@ -34,6 +34,7 @@ pub struct FakeTransport {
 
 impl FakeTransport {
     /// Creates an empty fake transport.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -82,10 +83,12 @@ impl HttpTransport for FakeTransport {
                 dataset: dataset.to_owned(),
                 query: request.query.iter().cloned().collect(),
             });
-            if let Some(error) = state.failures.get(dataset) {
-                return Err(error.clone());
-            }
-            let rows = state.rows.get(dataset).cloned().unwrap_or_default();
+            let outcome = state.failures.get(dataset).map_or_else(
+                || Ok(state.rows.get(dataset).cloned().unwrap_or_default()),
+                |error| Err(error.clone()),
+            );
+            drop(state);
+            let rows = outcome?;
             let body = serde_json::to_string(&rows).map_err(|error| {
                 Error::InvalidResponse(format!("Unable to serialize rows: {error}"))
             })?;

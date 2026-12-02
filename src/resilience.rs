@@ -2,6 +2,7 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -16,7 +17,7 @@ const MAX_REDIRECTS: u32 = 5;
 const MAX_RETRY_AFTER_MILLISECONDS: u64 = 60_000;
 
 /// Boxed future returned by [`Clock::sleep_milliseconds`].
-pub type ClockFuture<'a> = std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>>;
+pub type ClockFuture<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
 
 /// Source of sleeping and time, injectable so tests do not have to wait.
 pub trait Clock: Send + Sync + std::fmt::Debug {
@@ -66,6 +67,17 @@ pub struct Stats {
     pub total_sleep_ms: f64,
 }
 
+fn unsigned_to_f64(value: u64) -> f64 {
+    let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
+    let low = u32::try_from(value & u64::from(u32::MAX)).unwrap_or(u32::MAX);
+    f64::from(high).mul_add(4_294_967_296.0, f64::from(low))
+}
+
+fn signed_to_f64(value: i64) -> f64 {
+    let magnitude = unsigned_to_f64(value.unsigned_abs());
+    if value < 0 { -magnitude } else { magnitude }
+}
+
 static RANDOM_STATE: AtomicU64 = AtomicU64::new(0);
 
 fn next_random() -> u64 {
@@ -88,6 +100,12 @@ fn random_int(min: i64, max: i64) -> i64 {
     }
     let span = (max - min).unsigned_abs() + 1;
     min + i64::try_from(next_random() % span).unwrap_or(0)
+}
+
+enum Step {
+    Finish(Result<String>),
+    Retry { retry_after: u64 },
+    Redirect(HttpRequest),
 }
 
 #[derive(Debug, Default)]
@@ -168,86 +186,112 @@ impl Engine {
             let outgoing = self.build_request(&current);
             self.track_request_attempt()?;
 
-            let response = match self.transport.send(&outgoing).await {
-                Ok(response) => response,
-                Err(Error::Transport(message)) => {
-                    if self.should_retry_attempt(attempt) {
-                        self.state().stats.retries += 1;
-                        self.apply_retry_delay(attempt, 0).await;
-                        continue;
-                    }
-                    self.state().stats.failures += 1;
-                    return Err(Error::Transport(message));
-                }
-                Err(error) => {
-                    self.state().stats.failures += 1;
-                    return Err(error);
-                }
+            let step = match self.transport.send(&outgoing).await {
+                Ok(response) => self.handle_response(&current, response, attempt, redirect_count),
+                Err(error) => self.handle_send_error(error, attempt),
             };
 
-            self.capture_session_cookies(&response);
-
-            let status = response.status;
-
-            if is_redirect_status(status) {
-                let Some(next) = resolve_redirect(&current, &response) else {
-                    self.state().stats.failures += 1;
-                    return Err(Error::client_with_status(
-                        "RDW redirect response missing Location header",
-                        status,
-                    ));
-                };
-                if redirect_count >= MAX_REDIRECTS {
-                    self.state().stats.failures += 1;
-                    return Err(Error::client_with_status(
-                        "RDW redirect limit exceeded",
-                        status,
-                    ));
+            match step {
+                Step::Finish(result) => return result,
+                Step::Retry { retry_after } => self.apply_retry_delay(attempt, retry_after).await,
+                Step::Redirect(next) => {
+                    current = next;
+                    redirect_count += 1;
+                    attempt = 0;
                 }
-                current = next;
-                redirect_count += 1;
-                attempt = 0;
-                continue;
             }
-
-            if should_retry_status(status) && self.should_retry_attempt(attempt) {
-                if status == 403 {
-                    self.reset_session();
-                }
-                self.state().stats.retries += 1;
-                let retry_after = self.retry_after_milliseconds(status, &response);
-                self.apply_retry_delay(attempt, retry_after).await;
-                continue;
-            }
-
-            if status == 204 {
-                self.state().stats.successes += 1;
-                return Ok("{}".to_owned());
-            }
-
-            if status == 200 {
-                self.state().stats.successes += 1;
-                return Ok(response.body);
-            }
-
-            if status >= 500 {
-                self.state().stats.failures += 1;
-            } else {
-                self.state().stats.content_failures += 1;
-            }
-
-            let body = Some(response.body.clone());
-
-            return Err(match status {
-                429 => Error::RateLimit {
-                    retry_after: self.read_retry_after(&response),
-                    body,
-                },
-                410 => Error::Gone { body },
-                404 => Error::NotFound { body },
-                _ => Error::Http { status, body },
-            });
         }
+    }
+
+    fn handle_send_error(&self, error: Error, attempt: u32) -> Step {
+        if matches!(error, Error::Transport(_)) && self.should_retry_attempt(attempt) {
+            self.state().stats.retries += 1;
+            return Step::Retry { retry_after: 0 };
+        }
+        self.state().stats.failures += 1;
+        Step::Finish(Err(error))
+    }
+
+    fn handle_response(
+        &self,
+        current: &HttpRequest,
+        response: HttpResponse,
+        attempt: u32,
+        redirect_count: u32,
+    ) -> Step {
+        self.capture_session_cookies(&response);
+
+        let status = response.status;
+
+        if is_redirect_status(status) {
+            return self.follow_redirect(current, &response, redirect_count);
+        }
+
+        if should_retry_status(status) && self.should_retry_attempt(attempt) {
+            if status == 403 {
+                self.reset_session();
+            }
+            self.state().stats.retries += 1;
+            return Step::Retry {
+                retry_after: self.retry_after_milliseconds(status, &response),
+            };
+        }
+
+        Step::Finish(self.finish(status, response))
+    }
+
+    fn follow_redirect(
+        &self,
+        current: &HttpRequest,
+        response: &HttpResponse,
+        redirect_count: u32,
+    ) -> Step {
+        let status = response.status;
+        let Some(next) = resolve_redirect(current, response) else {
+            self.state().stats.failures += 1;
+            return Step::Finish(Err(Error::client_with_status(
+                "RDW redirect response missing Location header",
+                status,
+            )));
+        };
+        if redirect_count >= MAX_REDIRECTS {
+            self.state().stats.failures += 1;
+            return Step::Finish(Err(Error::client_with_status(
+                "RDW redirect limit exceeded",
+                status,
+            )));
+        }
+        Step::Redirect(next)
+    }
+
+    fn finish(&self, status: u16, response: HttpResponse) -> Result<String> {
+        if status == 204 {
+            self.state().stats.successes += 1;
+            return Ok("{}".to_owned());
+        }
+
+        if status == 200 {
+            self.state().stats.successes += 1;
+            return Ok(response.body);
+        }
+
+        if status >= 500 {
+            self.state().stats.failures += 1;
+        } else {
+            self.state().stats.content_failures += 1;
+        }
+
+        let body = Some(response.body.clone());
+
+        Err(match status {
+            429 => Error::RateLimit {
+                retry_after: self.read_retry_after(&response),
+                body,
+            },
+            410 => Error::Gone { body },
+            404 => Error::NotFound { body },
+            _ => Error::Http { status, body },
+        })
     }
 
     fn should_retry_attempt(&self, attempt: u32) -> bool {
@@ -255,15 +299,15 @@ impl Engine {
     }
 
     async fn apply_retry_delay(&self, attempt: u32, retry_after_milliseconds: u64) {
-        let mut delay: u64 = 0;
-
-        if self.retry_delay_milliseconds > 0 {
-            let factor = 2u64.saturating_pow(attempt.saturating_sub(1).min(30));
+        let delay = if self.retry_delay_milliseconds > 0 {
+            let factor = 2_u64.saturating_pow(attempt.saturating_sub(1).min(30));
             let base_delay = i64::try_from(self.retry_delay_milliseconds.saturating_mul(factor))
                 .unwrap_or(i64::MAX / 2);
             let jitter = base_delay / 4;
-            delay = u64::try_from((base_delay + random_int(-jitter, jitter)).max(0)).unwrap_or(0);
-        }
+            u64::try_from((base_delay + random_int(-jitter, jitter)).max(0)).unwrap_or(0)
+        } else {
+            0
+        };
 
         let delay = delay.max(retry_after_milliseconds);
 
@@ -293,7 +337,7 @@ impl Engine {
             return value.parse().ok().map(Duration::from_secs);
         }
         let target = DateTime::parse_from_rfc2822(value).ok()?.timestamp();
-        let remaining = (target as f64 - self.clock.now()).max(0.0);
+        let remaining = (signed_to_f64(target) - self.clock.now()).max(0.0);
         Some(Duration::from_secs_f64(remaining.ceil()))
     }
 
@@ -311,17 +355,23 @@ impl Engine {
 
     async fn sleep(&self, milliseconds: u64) {
         self.clock.sleep_milliseconds(milliseconds).await;
-        self.state().stats.total_sleep_ms += milliseconds as f64;
+        self.state().stats.total_sleep_ms += unsigned_to_f64(milliseconds);
     }
 
     fn track_request_attempt(&self) -> Result<()> {
-        let mut state = self.state();
-        state.stats.requests += 1;
-        state.stats.last_request_at = Some(self.clock.now());
-
+        let now = self.clock.now();
         let limit = self.max_requests_per_window;
-        if limit > 0 && state.stats.requests > limit {
-            state.stats.failures += 1;
+        let exceeded = {
+            let mut state = self.state();
+            state.stats.requests += 1;
+            state.stats.last_request_at = Some(now);
+            let exceeded = limit > 0 && state.stats.requests > limit;
+            if exceeded {
+                state.stats.failures += 1;
+            }
+            exceeded
+        };
+        if exceeded {
             return Err(Error::client(
                 "RDW request window limit exceeded; call reset_stats() before sending more requests.",
             ));
@@ -340,14 +390,18 @@ impl Engine {
             outgoing.headers.push((name.clone(), value.clone()));
         }
 
-        let state = self.state();
-        if !state.session_cookies.is_empty() {
-            let cookie = state
-                .session_cookies
-                .iter()
-                .map(|(name, value)| format!("{name}={value}"))
-                .collect::<Vec<_>>()
-                .join("; ");
+        let cookie = {
+            let state = self.state();
+            (!state.session_cookies.is_empty()).then(|| {
+                state
+                    .session_cookies
+                    .iter()
+                    .map(|(name, value)| format!("{name}={value}"))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            })
+        };
+        if let Some(cookie) = cookie {
             outgoing
                 .headers
                 .retain(|(name, _)| !name.eq_ignore_ascii_case("cookie"));

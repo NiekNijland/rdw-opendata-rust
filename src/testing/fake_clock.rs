@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use std::time::Duration;
 
 use crate::resilience::{Clock, ClockFuture};
 
@@ -17,11 +18,13 @@ impl Default for FakeClock {
 
 impl FakeClock {
     /// Creates a clock without recorded sleeps.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a clock that reports the given unix time in seconds.
+    #[must_use]
     pub fn starting_at(now: f64) -> Self {
         Self {
             sleep_calls: Mutex::default(),
@@ -55,7 +58,8 @@ impl Clock for FakeClock {
         *self
             .now
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) += milliseconds as f64 / 1000.0;
+            .unwrap_or_else(std::sync::PoisonError::into_inner) +=
+            Duration::from_millis(milliseconds).as_secs_f64();
         Box::pin(async {})
     }
 

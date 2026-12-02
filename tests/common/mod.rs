@@ -1,4 +1,4 @@
-#![allow(dead_code, missing_docs)]
+//! Shared fakes and fixtures for the integration tests.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -16,6 +16,8 @@ pub struct SpyTransport {
 }
 
 impl SpyTransport {
+    /// Queues one successful response per element.
+    #[must_use]
     pub fn new(responses: Vec<HttpResponse>) -> Arc<Self> {
         Arc::new(Self {
             responses: Mutex::new(responses.into_iter().map(Ok).collect()),
@@ -23,6 +25,8 @@ impl SpyTransport {
         })
     }
 
+    /// Queues the given results, which may include transport failures.
+    #[must_use]
     pub fn from_results(results: Vec<Result<HttpResponse, Error>>) -> Arc<Self> {
         Arc::new(Self {
             responses: Mutex::new(results.into()),
@@ -30,10 +34,22 @@ impl SpyTransport {
         })
     }
 
+    /// Number of requests captured so far.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the request log mutex is poisoned.
+    #[must_use]
     pub fn count(&self) -> usize {
         self.requests.lock().unwrap().len()
     }
 
+    /// The captured request at `index`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no request was captured at `index` or the request log mutex is poisoned.
+    #[must_use]
     pub fn at(&self, index: usize) -> HttpRequest {
         self.requests
             .lock()
@@ -43,6 +59,12 @@ impl SpyTransport {
             .clone()
     }
 
+    /// The most recently captured request.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no request was captured.
+    #[must_use]
     pub fn last(&self) -> HttpRequest {
         let count = self.count();
         assert!(count > 0, "SpyTransport: no requests captured.");
@@ -63,29 +85,40 @@ impl HttpTransport for SpyTransport {
     }
 }
 
+/// A `200` response carrying `body` as JSON text.
+#[must_use]
 pub fn json_response(body: &serde_json::Value) -> HttpResponse {
     HttpResponse::new(200, body.to_string())
 }
 
+/// A client over a [`SpyTransport`] that replays `responses`.
+#[must_use]
 pub fn client(
     responses: Vec<HttpResponse>,
     configuration: Configuration,
 ) -> (SocrataClient, Arc<SpyTransport>) {
     let transport = SpyTransport::new(responses);
     (
-        SocrataClient::with_transport(configuration, transport.clone()),
+        SocrataClient::with_transport(configuration, Arc::<SpyTransport>::clone(&transport)),
         transport,
     )
 }
 
+/// An [`Rdw`] over a [`SpyTransport`] that replays `responses`.
+#[must_use]
 pub fn rdw(responses: Vec<HttpResponse>) -> (Rdw, Arc<SpyTransport>) {
     let transport = SpyTransport::new(responses);
     (
-        Rdw::with_transport(Configuration::default(), transport.clone()),
+        Rdw::with_transport(
+            Configuration::default(),
+            Arc::<SpyTransport>::clone(&transport),
+        ),
         transport,
     )
 }
 
+/// A registered-vehicles query builder over a [`SpyTransport`] that replays `responses`.
+#[must_use]
 pub fn builder(
     responses: Vec<HttpResponse>,
 ) -> (QueryBuilder<RegisteredVehicle>, Arc<SpyTransport>) {
@@ -93,12 +126,24 @@ pub fn builder(
     (rdw.registered_vehicles(), transport)
 }
 
+/// The SoQL parameters of `builder`.
+///
+/// # Panics
+///
+/// Panics when the builder recorded an error.
+#[must_use]
 pub fn params<R: rdw_opendata::Record>(builder: &QueryBuilder<R>) -> SoqlParams {
     builder
         .to_soql_params()
         .expect("query builds without errors")
 }
 
+/// Reads a file from `tests/fixtures`.
+///
+/// # Panics
+///
+/// Panics when the fixture cannot be read.
+#[must_use]
 pub fn fixture(name: &str) -> String {
     std::fs::read_to_string(format!(
         "{}/tests/fixtures/{name}",
@@ -107,6 +152,12 @@ pub fn fixture(name: &str) -> String {
     .unwrap_or_else(|error| panic!("fixture {name}: {error}"))
 }
 
+/// Reads a JSON file from `tests/fixtures`.
+///
+/// # Panics
+///
+/// Panics when the fixture cannot be read or is not valid JSON.
+#[must_use]
 pub fn fixture_json(name: &str) -> serde_json::Value {
     serde_json::from_str(&fixture(name)).unwrap()
 }

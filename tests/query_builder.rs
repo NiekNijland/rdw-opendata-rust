@@ -4,8 +4,9 @@
 //! dataset, a `null` comparison value, a callback that returns nothing, an
 //! unknown operator as an enum) are covered by the compile-fail examples in
 //! `docs/query-builder.md` and by the `Operator` parsing tests below.
+#![cfg(test)]
 
-mod common;
+pub mod common;
 
 use chrono::{DateTime, TimeZone, Utc};
 use common::{builder, fixture, json_response, params};

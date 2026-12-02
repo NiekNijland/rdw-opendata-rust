@@ -11,7 +11,7 @@ use crate::fields::RegisteredVehicleField;
 use crate::schema::{CastType, DatasetSchema, FieldDescriptor, ValueVocabulary};
 
 /// Typed record for RDW dataset `m9d7-ebf2`.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RegisteredVehicle {
     /// RDW field `kenteken`.
     pub license_plate: Option<String>,
@@ -967,6 +967,7 @@ impl Record for RegisteredVehicle {
         &SCHEMA
     }
 
+    #[expect(clippy::too_many_lines, reason = "generated exhaustive table")]
     fn from_row(row: &Row) -> Self {
         Self {
             license_plate: cast::to_string(row.get("kenteken")),

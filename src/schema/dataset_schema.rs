@@ -33,16 +33,22 @@ impl DatasetSchema {
     }
 
     /// Finds a field by its RDW key.
+    #[must_use]
     pub fn find_by_rdw_key(&self, rdw_key: &str) -> Option<&'static FieldDescriptor> {
         self.fields.iter().find(|field| field.rdw_key == rdw_key)
     }
 
     /// Finds a field by its enum variant name.
+    #[must_use]
     pub fn find_by_variant(&self, variant: &str) -> Option<&'static FieldDescriptor> {
         self.fields.iter().find(|field| field.variant == variant)
     }
 
     /// Checks that no RDW key or variant name appears twice.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidSchema`] when a key or variant is duplicated.
     pub fn validate(&self) -> Result<()> {
         let mut keys = HashSet::new();
         let mut variants = HashSet::new();

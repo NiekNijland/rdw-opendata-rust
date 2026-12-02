@@ -110,22 +110,20 @@ impl Field for RegisteredVehicleAxleField {
 
     fn cast_type(self) -> CastType {
         match self {
-            Self::LicensePlate => CastType::String,
-            Self::AxleNumber => CastType::Integer,
-            Self::AxleCount => CastType::Integer,
-            Self::IsDriven => CastType::Boolean,
-            Self::IsLiftAxle => CastType::Boolean,
-            Self::AxlePositionCode => CastType::String,
-            Self::TrackWidth => CastType::Integer,
-            Self::RoadHandlingCode => CastType::String,
-            Self::LegalMaximumAxleLoad => CastType::Integer,
-            Self::TechnicalMaximumAxleLoad => CastType::Integer,
-            Self::IsBraked => CastType::Boolean,
-            Self::DistanceToNextAxle => CastType::Integer,
-            Self::DistanceToNextAxleMinimum => CastType::Integer,
-            Self::DistanceToNextAxleMaximum => CastType::Integer,
-            Self::TechnicalMaximumAxleLoadUpper => CastType::Integer,
-            Self::TechnicalMaximumAxleLoadLower => CastType::Integer,
+            Self::LicensePlate
+            | Self::AxlePositionCode
+            | Self::RoadHandlingCode => CastType::String,
+            Self::AxleNumber
+            | Self::AxleCount
+            | Self::TrackWidth
+            | Self::LegalMaximumAxleLoad
+            | Self::TechnicalMaximumAxleLoad
+            | Self::DistanceToNextAxle
+            | Self::DistanceToNextAxleMinimum
+            | Self::DistanceToNextAxleMaximum
+            | Self::TechnicalMaximumAxleLoadUpper
+            | Self::TechnicalMaximumAxleLoadLower => CastType::Integer,
+            Self::IsDriven | Self::IsLiftAxle | Self::IsBraked => CastType::Boolean,
         }
     }
 }

@@ -25,11 +25,17 @@ pub struct SchemaRegistry;
 
 impl SchemaRegistry {
     /// Creates the registry.
+    #[must_use]
     pub fn new() -> Self {
         Self
     }
 
     /// The schema of one dataset.
+    #[expect(
+        clippy::unused_self,
+        reason = "registry is an instance for API symmetry with DatasetRegistry"
+    )]
+    #[must_use]
     pub fn get(&self, id: DatasetId) -> &'static DatasetSchema {
         match id {
             DatasetId::RegisteredVehicles => RegisteredVehicle::schema(),
@@ -50,6 +56,7 @@ impl SchemaRegistry {
     }
 
     /// Every dataset schema, in the order of [`DatasetId::ALL`].
+    #[must_use]
     pub fn all() -> Vec<&'static DatasetSchema> {
         let registry = Self::new();
         DatasetId::ALL

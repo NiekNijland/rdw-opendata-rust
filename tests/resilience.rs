@@ -1,6 +1,7 @@
 //! Tests for the shared resilience transport: retries, backoff, delays, window, redirects, cookies and stats.
+#![cfg(test)]
 
-mod common;
+pub mod common;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +21,8 @@ fn build(
     let transport = SpyTransport::from_results(results);
     let clock = Arc::new(FakeClock::new());
     let client =
-        SocrataClient::with_transport(configuration, transport.clone()).with_clock(clock.clone());
+        SocrataClient::with_transport(configuration, Arc::<SpyTransport>::clone(&transport))
+            .with_clock(Arc::<FakeClock>::clone(&clock));
     (client, transport, clock)
 }
 
@@ -55,7 +57,7 @@ async fn defaults_make_a_single_attempt() {
         }
     );
     assert_eq!(transport.count(), 1);
-    assert!(clock.sleep_calls().is_empty());
+    assert_eq!(clock.sleep_calls(), Vec::<u64>::new());
 }
 
 #[tokio::test]
@@ -150,14 +152,20 @@ async fn backoff_doubles_with_jitter_bounds() {
 
     let sleeps = clock.sleep_calls();
     assert_eq!(sleeps.len(), 3);
-    for (sleep, base) in sleeps.iter().zip([1000u64, 2000, 4000]) {
+    for (sleep, base) in sleeps.iter().zip([1000_u64, 2000, 4000]) {
         assert!(
             *sleep >= base * 3 / 4 && *sleep <= base * 5 / 4,
             "{sleep} for {base}"
         );
     }
     assert!(
-        (client.stats().total_sleep_ms - sleeps.iter().sum::<u64>() as f64).abs() < f64::EPSILON
+        (client.stats().total_sleep_ms
+            - sleeps
+                .iter()
+                .map(|&sleep| f64::from(u32::try_from(sleep).unwrap()))
+                .sum::<f64>())
+        .abs()
+            < f64::EPSILON
     );
 }
 
@@ -172,7 +180,7 @@ async fn zero_retry_delay_skips_the_backoff() {
 
     fetch(&client).await.unwrap();
 
-    assert!(clock.sleep_calls().is_empty());
+    assert_eq!(clock.sleep_calls(), Vec::<u64>::new());
 }
 
 #[tokio::test]
@@ -255,7 +263,7 @@ async fn request_delay_and_jitter_skip_the_first_operation() {
     );
 
     fetch(&client).await.unwrap();
-    assert!(clock.sleep_calls().is_empty());
+    assert_eq!(clock.sleep_calls(), Vec::<u64>::new());
 
     fetch(&client).await.unwrap();
     fetch(&client).await.unwrap();

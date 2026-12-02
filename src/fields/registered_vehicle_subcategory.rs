@@ -50,10 +50,10 @@ impl Field for RegisteredVehicleSubcategoryField {
 
     fn cast_type(self) -> CastType {
         match self {
-            Self::LicensePlate => CastType::String,
+            Self::LicensePlate
+            | Self::EuropeanSubcategory
+            | Self::EuropeanSubcategoryDescription => CastType::String,
             Self::SequenceNumber => CastType::Integer,
-            Self::EuropeanSubcategory => CastType::String,
-            Self::EuropeanSubcategoryDescription => CastType::String,
         }
     }
 }

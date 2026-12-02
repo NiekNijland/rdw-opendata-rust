@@ -65,8 +65,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Fuels of a vehicle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn fuels_for(
-        &self,
+        self,
         vehicle: &RegisteredVehicle,
     ) -> Result<QueryBuilder<RegisteredVehicleFuel>> {
         let plate = require(vehicle.license_plate.as_ref(), "license_plate")?;
@@ -77,8 +81,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Axles of a vehicle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn axles_for(
-        &self,
+        self,
         vehicle: &RegisteredVehicle,
     ) -> Result<QueryBuilder<RegisteredVehicleAxle>> {
         let plate = require(vehicle.license_plate.as_ref(), "license_plate")?;
@@ -89,8 +97,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Bodyworks of a vehicle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn bodyworks_for(
-        &self,
+        self,
         vehicle: &RegisteredVehicle,
     ) -> Result<QueryBuilder<RegisteredVehicleBodywork>> {
         let plate = require(vehicle.license_plate.as_ref(), "license_plate")?;
@@ -101,8 +113,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Subcategories of a vehicle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn subcategories_for(
-        &self,
+        self,
         vehicle: &RegisteredVehicle,
     ) -> Result<QueryBuilder<RegisteredVehicleSubcategory>> {
         let plate = require(vehicle.license_plate.as_ref(), "license_plate")?;
@@ -113,8 +129,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Special features of a vehicle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn special_features_for(
-        &self,
+        self,
         vehicle: &RegisteredVehicle,
     ) -> Result<QueryBuilder<RegisteredVehicleSpecialFeature>> {
         let plate = require(vehicle.license_plate.as_ref(), "license_plate")?;
@@ -125,8 +145,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Track sets of a vehicle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn track_sets_for(
-        &self,
+        self,
         vehicle: &RegisteredVehicle,
     ) -> Result<QueryBuilder<RegisteredVehicleTrackSet>> {
         let plate = require(vehicle.license_plate.as_ref(), "license_plate")?;
@@ -137,8 +161,12 @@ impl<'a> Relations<'a> {
     }
 
     /// The odometer judgement explanation of a vehicle.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn odometer_judgement_for(
-        &self,
+        self,
         vehicle: &RegisteredVehicle,
     ) -> Result<QueryBuilder<OdometerJudgementExplanation>> {
         let code = require(
@@ -152,8 +180,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Specifications of a bodywork, joined on license plate and sequence number.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn specifications_for(
-        &self,
+        self,
         bodywork: &RegisteredVehicleBodywork,
     ) -> Result<QueryBuilder<RegisteredVehicleBodyworkSpecification>> {
         let plate = require(bodywork.license_plate.as_ref(), "license_plate")?;
@@ -172,8 +204,12 @@ impl<'a> Relations<'a> {
     }
 
     /// Vehicle classes of a bodywork, joined on license plate and sequence number.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::MissingRelationKey`] when a join key is missing or blank on the source record.
     pub fn vehicle_classes_for(
-        &self,
+        self,
         bodywork: &RegisteredVehicleBodywork,
     ) -> Result<QueryBuilder<RegisteredVehicleClass>> {
         let plate = require(bodywork.license_plate.as_ref(), "license_plate")?;

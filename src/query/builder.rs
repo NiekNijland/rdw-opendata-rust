@@ -23,6 +23,7 @@ pub enum SortDirection {
 
 impl SortDirection {
     /// The SoQL keyword.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Asc => "ASC",
@@ -103,9 +104,8 @@ impl<R: Record> Clone for QueryBuilder<R> {
 }
 
 impl<R: Record> fmt::Debug for QueryBuilder<R> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("QueryBuilder")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("QueryBuilder")
             .field("dataset", &R::schema().dataset_id)
             .field("wheres", &self.wheres)
             .field("selects", &self.selects)
@@ -117,12 +117,18 @@ impl<R: Record> fmt::Debug for QueryBuilder<R> {
             .field("distinct", &self.distinct)
             .field("full_text_search", &self.full_text_search)
             .field("error", &self.error)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 fn quote_string(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
+}
+
+fn push_unique(list: &mut Vec<String>, key: &str) {
+    if !list.iter().any(|existing| existing == key) {
+        list.push(key.to_owned());
+    }
 }
 
 fn is_valid_alias(alias: &str) -> bool {
@@ -134,15 +140,15 @@ fn is_valid_alias(alias: &str) -> bool {
 }
 
 fn join_group(clauses: &[String], glue: &str) -> String {
-    if clauses.len() == 1 {
-        clauses[0].clone()
-    } else {
-        format!("({})", clauses.join(&format!(") {glue} (")))
+    match clauses {
+        [only] => only.clone(),
+        _ => format!("({})", clauses.join(&format!(") {glue} ("))),
     }
 }
 
 impl<R: Record> QueryBuilder<R> {
     /// Creates an empty builder for `R`'s dataset. Prefer the typed methods on [`Rdw`](crate::Rdw).
+    #[must_use]
     pub fn new(client: Arc<SocrataClient>) -> Self {
         Self {
             client,
@@ -160,7 +166,7 @@ impl<R: Record> QueryBuilder<R> {
         }
     }
 
-    fn chain(&self, apply: impl FnOnce(&mut Self) -> Result<()>) -> Self {
+    fn chain<S: FnOnce(&mut Self) -> Result<()>>(&self, apply: S) -> Self {
         let mut next = self.clone();
         if next.error.is_none()
             && let Err(error) = apply(&mut next)
@@ -170,19 +176,16 @@ impl<R: Record> QueryBuilder<R> {
         next
     }
 
-    fn invalid(message: impl Into<String>) -> Error {
+    fn invalid<S: Into<String>>(message: S) -> Error {
         Error::InvalidQuery(message.into())
     }
 
     fn encode_value(field: R::Field, value: &Value) -> Result<String> {
         Ok(match value {
-            Value::Boolean(flag) => {
-                if field.cast_type() == CastType::Boolean {
-                    quote_string(if *flag { "Ja" } else { "Nee" })
-                } else {
-                    flag.to_string()
-                }
+            Value::Boolean(flag) if field.cast_type() == CastType::Boolean => {
+                quote_string(if *flag { "Ja" } else { "Nee" })
             }
+            Value::Boolean(flag) => flag.to_string(),
             Value::DateTime(moment) => quote_string(
                 &moment
                     .with_timezone(&Utc)
@@ -204,13 +207,13 @@ impl<R: Record> QueryBuilder<R> {
     /// Socrata datetime literals in UTC. Use [`where_null`](Self::where_null)
     /// for null comparisons.
     #[must_use]
-    pub fn where_eq(&self, field: R::Field, value: impl Into<Value>) -> Self {
+    pub fn where_eq<S: Into<Value>>(&self, field: R::Field, value: S) -> Self {
         self.where_op(field, Operator::Equal, value)
     }
 
     /// Adds `field <operator> value`.
     #[must_use]
-    pub fn where_op(&self, field: R::Field, operator: Operator, value: impl Into<Value>) -> Self {
+    pub fn where_op<S: Into<Value>>(&self, field: R::Field, operator: Operator, value: S) -> Self {
         let value = value.into();
         self.chain(|next| {
             let clause = format!(
@@ -224,7 +227,7 @@ impl<R: Record> QueryBuilder<R> {
         })
     }
 
-    fn where_list(&self, field: R::Field, values: Vec<Value>, keyword: &str, name: &str) -> Self {
+    fn where_list(&self, field: R::Field, values: &[Value], keyword: &str, name: &str) -> Self {
         self.chain(|next| {
             if values.is_empty() {
                 return Err(Self::invalid(format!(
@@ -246,14 +249,14 @@ impl<R: Record> QueryBuilder<R> {
 
     /// Adds `field IN (...)`. Rejects an empty list.
     #[must_use]
-    pub fn where_in<V: Into<Value>>(
+    pub fn where_in<V: Into<Value>, S: IntoIterator<Item = V>>(
         &self,
         field: R::Field,
-        values: impl IntoIterator<Item = V>,
+        values: S,
     ) -> Self {
         self.where_list(
             field,
-            values.into_iter().map(Into::into).collect(),
+            &values.into_iter().map(Into::into).collect::<Vec<_>>(),
             "IN",
             "whereIn",
         )
@@ -261,14 +264,14 @@ impl<R: Record> QueryBuilder<R> {
 
     /// Adds `field NOT IN (...)`. Rejects an empty list.
     #[must_use]
-    pub fn where_not_in<V: Into<Value>>(
+    pub fn where_not_in<V: Into<Value>, S: IntoIterator<Item = V>>(
         &self,
         field: R::Field,
-        values: impl IntoIterator<Item = V>,
+        values: S,
     ) -> Self {
         self.where_list(
             field,
-            values.into_iter().map(Into::into).collect(),
+            &values.into_iter().map(Into::into).collect::<Vec<_>>(),
             "NOT IN",
             "whereNotIn",
         )
@@ -276,7 +279,7 @@ impl<R: Record> QueryBuilder<R> {
 
     /// Adds a raw SoQL predicate. Use RDW field keys, not English names.
     #[must_use]
-    pub fn where_raw(&self, expression: impl Into<String>) -> Self {
+    pub fn where_raw<S: Into<String>>(&self, expression: S) -> Self {
         let expression = expression.into();
         self.chain(|next| {
             next.wheres.push(expression);
@@ -326,13 +329,19 @@ impl<R: Record> QueryBuilder<R> {
         self.where_raw(format!("{} IS NOT NULL", field.rdw_key()))
     }
 
-    fn where_range(&self, field: R::Field, minimum: Value, maximum: Value, keyword: &str) -> Self {
+    fn where_range(
+        &self,
+        field: R::Field,
+        minimum: &Value,
+        maximum: &Value,
+        keyword: &str,
+    ) -> Self {
         self.chain(|next| {
             let clause = format!(
                 "{} {keyword} {} AND {}",
                 field.rdw_key(),
-                Self::encode_value(field, &minimum)?,
-                Self::encode_value(field, &maximum)?
+                Self::encode_value(field, minimum)?,
+                Self::encode_value(field, maximum)?
             );
             next.wheres.push(clause);
             Ok(())
@@ -341,27 +350,27 @@ impl<R: Record> QueryBuilder<R> {
 
     /// Adds `field BETWEEN minimum AND maximum`.
     #[must_use]
-    pub fn where_between(
+    pub fn where_between<S: Into<Value>, T: Into<Value>>(
         &self,
         field: R::Field,
-        minimum: impl Into<Value>,
-        maximum: impl Into<Value>,
+        minimum: S,
+        maximum: T,
     ) -> Self {
-        self.where_range(field, minimum.into(), maximum.into(), "BETWEEN")
+        self.where_range(field, &minimum.into(), &maximum.into(), "BETWEEN")
     }
 
     /// Adds `field NOT BETWEEN minimum AND maximum`.
     #[must_use]
-    pub fn where_not_between(
+    pub fn where_not_between<S: Into<Value>, T: Into<Value>>(
         &self,
         field: R::Field,
-        minimum: impl Into<Value>,
-        maximum: impl Into<Value>,
+        minimum: S,
+        maximum: T,
     ) -> Self {
-        self.where_range(field, minimum.into(), maximum.into(), "NOT BETWEEN")
+        self.where_range(field, &minimum.into(), &maximum.into(), "NOT BETWEEN")
     }
 
-    fn sub_clauses(&self, callback: impl FnOnce(Self) -> Self, name: &str) -> Result<Vec<String>> {
+    fn sub_clauses<S: FnOnce(Self) -> Self>(&self, callback: S, name: &str) -> Result<Vec<String>> {
         let result = callback(Self::new(Arc::clone(&self.client)));
         if let Some(error) = result.error {
             return Err(error);
@@ -397,7 +406,7 @@ impl<R: Record> QueryBuilder<R> {
     /// );
     /// ```
     #[must_use]
-    pub fn where_any(&self, callback: impl FnOnce(Self) -> Self) -> Self {
+    pub fn where_any<S: FnOnce(Self) -> Self>(&self, callback: S) -> Self {
         self.chain(|next| {
             let clauses = self.sub_clauses(callback, "whereAny")?;
             next.wheres.push(join_group(&clauses, "OR"));
@@ -408,7 +417,7 @@ impl<R: Record> QueryBuilder<R> {
     /// NOT-wraps a group of where clauses. The callback's clauses are `AND`-joined
     /// inside the `NOT`; combine with [`where_any`](Self::where_any) inside for `NOT (a OR b)`.
     #[must_use]
-    pub fn where_not(&self, callback: impl FnOnce(Self) -> Self) -> Self {
+    pub fn where_not<S: FnOnce(Self) -> Self>(&self, callback: S) -> Self {
         self.chain(|next| {
             let clauses = self.sub_clauses(callback, "whereNot")?;
             next.wheres
@@ -421,7 +430,7 @@ impl<R: Record> QueryBuilder<R> {
     ///
     /// The query is tokenized by whitespace and rows must contain every token.
     #[must_use]
-    pub fn search(&self, query: impl Into<String>) -> Self {
+    pub fn search<S: Into<String>>(&self, query: S) -> Self {
         let query = query.into();
         self.chain(|next| {
             if query.trim().is_empty() {
@@ -435,14 +444,11 @@ impl<R: Record> QueryBuilder<R> {
     /// Selects fields. Repeating a field is idempotent, because RDW rejects a
     /// duplicated `$select` column with HTTP 400.
     #[must_use]
-    pub fn select(&self, fields: impl IntoIterator<Item = R::Field>) -> Self {
+    pub fn select<S: IntoIterator<Item = R::Field>>(&self, fields: S) -> Self {
         let fields: Vec<R::Field> = fields.into_iter().collect();
         self.chain(|next| {
             for field in fields {
-                let key = field.rdw_key().to_owned();
-                if !next.selects.contains(&key) {
-                    next.selects.push(key);
-                }
+                push_unique(&mut next.selects, field.rdw_key());
             }
             Ok(())
         })
@@ -480,14 +486,11 @@ impl<R: Record> QueryBuilder<R> {
 
     /// Groups by fields. Idempotent for the same field.
     #[must_use]
-    pub fn group_by(&self, fields: impl IntoIterator<Item = R::Field>) -> Self {
+    pub fn group_by<S: IntoIterator<Item = R::Field>>(&self, fields: S) -> Self {
         let fields: Vec<R::Field> = fields.into_iter().collect();
         self.chain(|next| {
             for field in fields {
-                let key = field.rdw_key().to_owned();
-                if !next.groups.contains(&key) {
-                    next.groups.push(key);
-                }
+                push_unique(&mut next.groups, field.rdw_key());
             }
             Ok(())
         })
@@ -585,7 +588,7 @@ impl<R: Record> QueryBuilder<R> {
     /// Sets `$having`. Reference aggregate columns and the aliases you passed to
     /// `sum`, `avg` and friends, for example `count(*) > 100`.
     #[must_use]
-    pub fn having_raw(&self, expression: impl Into<String>) -> Self {
+    pub fn having_raw<S: Into<String>>(&self, expression: S) -> Self {
         let expression = expression.into();
         self.chain(|next| {
             next.having = Some(expression);
@@ -596,8 +599,9 @@ impl<R: Record> QueryBuilder<R> {
     /// The `$select` / `$where` / ... parameters exactly as they will be sent,
     /// without performing the request.
     ///
-    /// Returns the first error recorded while building, or an error when
-    /// `distinct()` is used without a select.
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidQuery`] when an earlier builder call received an argument it cannot encode, or when `distinct()` is used without a select.
     pub fn to_soql_params(&self) -> Result<SoqlParams> {
         if let Some(error) = &self.error {
             return Err(error.clone());
@@ -650,17 +654,29 @@ impl<R: Record> QueryBuilder<R> {
     }
 
     /// Fetches one page of hydrated records.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
     pub async fn get(&self) -> Result<Vec<R>> {
         let rows = self.fetch_rows(&self.to_soql_params()?).await?;
         Ok(rows.iter().map(R::from_row).collect())
     }
 
     /// Fetches the first matching record. Adds `$limit=1`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
     pub async fn first(&self) -> Result<Option<R>> {
         Ok(self.limit(1).get().await?.into_iter().next())
     }
 
     /// Whether at least one row matches. Issues a single-row request and skips hydration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
     pub async fn exists(&self) -> Result<bool> {
         Ok(!self.limit(1).get_projection().await?.is_empty())
     }
@@ -668,6 +684,10 @@ impl<R: Record> QueryBuilder<R> {
     /// One column's values, cast through the same rules the records use.
     ///
     /// Cheaper than hydrating full records for "every license plate" style queries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
     pub async fn pluck(&self, field: R::Field) -> Result<Vec<FieldValue>> {
         let rows = self.select([field]).get_projection().await?;
         Ok(rows
@@ -678,6 +698,10 @@ impl<R: Record> QueryBuilder<R> {
 
     /// Raw rows without hydration, for aggregates, grouped queries and arbitrary
     /// `select_raw` projections where the record schema does not apply.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
     pub async fn get_projection(&self) -> Result<Vec<Row>> {
         self.fetch_rows(&self.to_soql_params()?).await
     }
@@ -705,6 +729,7 @@ impl<R: Record> QueryBuilder<R> {
     /// # Ok(())
     /// # }
     /// ```
+    #[must_use]
     pub fn iterate(&self, page_size: u64) -> RecordIter<R> {
         let state = if page_size == 0 {
             Err(Self::invalid("pageSize must be > 0."))
@@ -749,14 +774,13 @@ pub struct RecordIter<R: Record> {
 }
 
 impl<R: Record> fmt::Debug for RecordIter<R> {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("RecordIter")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("RecordIter")
             .field("dataset", &R::schema().dataset_id)
             .field("page_size", &self.page_size)
             .field("emitted", &self.emitted)
             .field("finished", &self.finished)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -812,6 +836,10 @@ impl<R: Record> RecordIter<R> {
     }
 
     /// Drains the iterator into a vector, stopping at the first error.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
     pub async fn try_collect(mut self) -> Result<Vec<R>> {
         let mut records = Vec::new();
         while let Some(record) = self.next().await {

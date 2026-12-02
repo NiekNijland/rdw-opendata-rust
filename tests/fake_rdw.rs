@@ -1,5 +1,5 @@
 //! Port of `FakeRdwTest`.
-
+#![cfg(test)]
 #![cfg(feature = "testing")]
 
 use rdw_opendata::fields::RegisteredVehicleField;
@@ -54,7 +54,7 @@ async fn returns_empty_when_a_dataset_has_no_seeded_rows() {
     let rdw = FakeRdw::new();
 
     assert!(rdw.registered_vehicles().first().await.unwrap().is_none());
-    assert!(rdw.registered_vehicles().get().await.unwrap().is_empty());
+    assert_eq!(rdw.registered_vehicles().get().await.unwrap(), Vec::new());
 }
 
 #[tokio::test]

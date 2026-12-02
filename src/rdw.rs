@@ -57,11 +57,13 @@ impl Default for Rdw {
 
 impl Rdw {
     /// Creates a client with the default configuration.
+    #[must_use]
     pub fn new() -> Self {
         Self::with_configuration(Configuration::default())
     }
 
     /// Creates a client with the given configuration and the default reqwest transport.
+    #[must_use]
     pub fn with_configuration(configuration: Configuration) -> Self {
         Self::from_client(SocrataClient::new(configuration))
     }
@@ -72,6 +74,7 @@ impl Rdw {
     }
 
     /// Creates a client around a pre-built [`SocrataClient`].
+    #[must_use]
     pub fn from_client(client: SocrataClient) -> Self {
         Self {
             client: Arc::new(client),
@@ -81,26 +84,31 @@ impl Rdw {
     }
 
     /// The configuration in use.
+    #[must_use]
     pub fn configuration(&self) -> &Configuration {
         self.client.configuration()
     }
 
     /// The dataset registry.
+    #[must_use]
     pub fn datasets(&self) -> &DatasetRegistry {
         &self.datasets
     }
 
     /// The schema registry.
+    #[must_use]
     pub fn schemas(&self) -> &SchemaRegistry {
         &self.schemas
     }
 
     /// The underlying Socrata client.
+    #[must_use]
     pub fn http(&self) -> &Arc<SocrataClient> {
         &self.client
     }
 
     /// Request statistics of the underlying client.
+    #[must_use]
     pub fn stats(&self) -> Stats {
         self.client.stats()
     }
@@ -120,26 +128,31 @@ impl Rdw {
     }
 
     /// Dataset `m9d7-ebf2`.
+    #[must_use]
     pub fn registered_vehicles(&self) -> QueryBuilder<RegisteredVehicle> {
         self.builder()
     }
 
     /// Dataset `8ys7-d773`.
+    #[must_use]
     pub fn registered_vehicle_fuels(&self) -> QueryBuilder<RegisteredVehicleFuel> {
         self.builder()
     }
 
     /// Dataset `3huj-srit`.
+    #[must_use]
     pub fn registered_vehicle_axles(&self) -> QueryBuilder<RegisteredVehicleAxle> {
         self.builder()
     }
 
     /// Dataset `vezc-m2t6`.
+    #[must_use]
     pub fn registered_vehicle_bodyworks(&self) -> QueryBuilder<RegisteredVehicleBodywork> {
         self.builder()
     }
 
     /// Dataset `jhie-znh9`.
+    #[must_use]
     pub fn registered_vehicle_bodywork_specifications(
         &self,
     ) -> QueryBuilder<RegisteredVehicleBodyworkSpecification> {
@@ -147,16 +160,19 @@ impl Rdw {
     }
 
     /// Dataset `kmfi-hrps`.
+    #[must_use]
     pub fn registered_vehicle_classes(&self) -> QueryBuilder<RegisteredVehicleClass> {
         self.builder()
     }
 
     /// Dataset `2ba7-embk`.
+    #[must_use]
     pub fn registered_vehicle_subcategories(&self) -> QueryBuilder<RegisteredVehicleSubcategory> {
         self.builder()
     }
 
     /// Dataset `7ug8-2dtt`.
+    #[must_use]
     pub fn registered_vehicle_special_features(
         &self,
     ) -> QueryBuilder<RegisteredVehicleSpecialFeature> {
@@ -164,30 +180,41 @@ impl Rdw {
     }
 
     /// Dataset `3xwf-ince`.
+    #[must_use]
     pub fn registered_vehicle_track_sets(&self) -> QueryBuilder<RegisteredVehicleTrackSet> {
         self.builder()
     }
 
     /// Dataset `jqs4-4kvw`.
+    #[must_use]
     pub fn odometer_judgement_explanations(&self) -> QueryBuilder<OdometerJudgementExplanation> {
         self.builder()
     }
 
     /// Typed loaders that navigate between datasets.
+    #[must_use]
     pub fn relations(&self) -> Relations<'_> {
         Relations::new(self)
     }
 
     /// Raw row fetch for a known dataset, as the Socrata API delivers it.
-    pub async fn raw_rows(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
+    pub async fn raw_rows<S: Into<SoqlParams>>(
         &self,
         dataset: DatasetId,
-        query: impl Into<SoqlParams>,
+        query: S,
     ) -> Result<Vec<Row>> {
         self.client.get_rows(dataset.as_str(), &query.into()).await
     }
 
     /// Raw metadata document for a known dataset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`](crate::Error) when the request fails or RDW answers with a non-success status.
     pub async fn raw_metadata(&self, dataset: DatasetId) -> Result<Row> {
         self.client.get_metadata(dataset.as_str()).await
     }

@@ -1,6 +1,7 @@
 //! Port of `HydratorTest` and `ValueCasterTest`.
+#![cfg(test)]
 
-mod common;
+pub mod common;
 
 use chrono::{TimeZone, Utc};
 use common::fixture_json;
@@ -43,20 +44,16 @@ fn hydrates_a_registered_vehicle_with_mixed_types() {
     assert_eq!(vehicle.primary_color, None);
 }
 
-fn row(value: Value) -> Row {
+fn row(value: &Value) -> Row {
     value.as_object().cloned().unwrap()
 }
 
 #[test]
 fn missing_and_empty_values_hydrate_to_none() {
     let vehicle =
-        RegisteredVehicle::from_row(&row(json!({"merk": "", "aantal_zitplaatsen": null})));
+        RegisteredVehicle::from_row(&row(&json!({"merk": "", "aantal_zitplaatsen": null})));
 
     assert_eq!(vehicle, RegisteredVehicle::default());
-}
-
-fn raw(value: &Value) -> Option<&Value> {
-    Some(value)
 }
 
 #[test]
@@ -68,12 +65,12 @@ fn null_and_empty_string_become_null_for_any_type() {
             "none for {cast_type:?}"
         );
         assert_eq!(
-            cast::cast(cast_type, raw(&Value::Null)),
+            cast::cast(cast_type, Some(&Value::Null)),
             FieldValue::Null,
             "null for {cast_type:?}"
         );
         assert_eq!(
-            cast::cast(cast_type, raw(&json!(""))),
+            cast::cast(cast_type, Some(&json!(""))),
             FieldValue::Null,
             "empty for {cast_type:?}"
         );
@@ -83,11 +80,11 @@ fn null_and_empty_string_become_null_for_any_type() {
 #[test]
 fn string_cast() {
     assert_eq!(
-        cast::cast(CastType::String, raw(&json!("hello"))),
+        cast::cast(CastType::String, Some(&json!("hello"))),
         FieldValue::String("hello".to_owned())
     );
     assert_eq!(
-        cast::cast(CastType::String, raw(&json!(42))),
+        cast::cast(CastType::String, Some(&json!(42))),
         FieldValue::String("42".to_owned())
     );
 }
@@ -95,23 +92,23 @@ fn string_cast() {
 #[test]
 fn integer_cast() {
     assert_eq!(
-        cast::cast(CastType::Integer, raw(&json!("1050"))),
+        cast::cast(CastType::Integer, Some(&json!("1050"))),
         FieldValue::Integer(1050)
     );
     assert_eq!(
-        cast::cast(CastType::Integer, raw(&json!("0"))),
+        cast::cast(CastType::Integer, Some(&json!("0"))),
         FieldValue::Integer(0)
     );
     assert_eq!(
-        cast::cast(CastType::Integer, raw(&json!(7))),
+        cast::cast(CastType::Integer, Some(&json!(7))),
         FieldValue::Integer(7)
     );
     assert_eq!(
-        cast::cast(CastType::Integer, raw(&json!("12.9"))),
+        cast::cast(CastType::Integer, Some(&json!("12.9"))),
         FieldValue::Integer(12)
     );
     assert_eq!(
-        cast::cast(CastType::Integer, raw(&json!("not-a-number"))),
+        cast::cast(CastType::Integer, Some(&json!("not-a-number"))),
         FieldValue::Null
     );
 }
@@ -119,11 +116,11 @@ fn integer_cast() {
 #[test]
 fn decimal_cast_keeps_string() {
     assert_eq!(
-        cast::cast(CastType::Decimal, raw(&json!("16890.50"))),
+        cast::cast(CastType::Decimal, Some(&json!("16890.50"))),
         FieldValue::String("16890.50".to_owned())
     );
     assert_eq!(
-        cast::cast(CastType::Decimal, raw(&json!("0.00000000000001"))),
+        cast::cast(CastType::Decimal, Some(&json!("0.00000000000001"))),
         FieldValue::String("0.00000000000001".to_owned())
     );
 }
@@ -141,7 +138,7 @@ fn boolean_cast() {
     for (input, expected) in cases {
         let expected = expected.map_or(FieldValue::Null, FieldValue::Boolean);
         assert_eq!(
-            cast::cast(CastType::Boolean, raw(&json!(input))),
+            cast::cast(CastType::Boolean, Some(&json!(input))),
             expected,
             "{input}"
         );
@@ -156,12 +153,12 @@ fn midnight(year: i32, month: u32, day: u32) -> FieldValue {
 fn calendar_date_parses_iso_payload_to_midnight_utc() {
     let date = cast::cast(
         CastType::CalendarDate,
-        raw(&json!("2024-05-16T00:00:00.000")),
+        Some(&json!("2024-05-16T00:00:00.000")),
     );
 
     assert_eq!(date, midnight(2024, 5, 16));
     let FieldValue::Date(date) = date else {
-        unreachable!()
+        panic!("expected a date, got {date:?}");
     };
     assert_eq!(date.to_rfc3339(), "2024-05-16T00:00:00+00:00");
 }
@@ -169,7 +166,7 @@ fn calendar_date_parses_iso_payload_to_midnight_utc() {
 #[test]
 fn calendar_date_accepts_plain_y_m_d_input() {
     assert_eq!(
-        cast::cast(CastType::CalendarDate, raw(&json!("2024-05-16"))),
+        cast::cast(CastType::CalendarDate, Some(&json!("2024-05-16"))),
         midnight(2024, 5, 16)
     );
 }
@@ -177,15 +174,15 @@ fn calendar_date_accepts_plain_y_m_d_input() {
 #[test]
 fn calendar_date_rejects_garbage() {
     assert_eq!(
-        cast::cast(CastType::CalendarDate, raw(&json!("not-a-date"))),
+        cast::cast(CastType::CalendarDate, Some(&json!("not-a-date"))),
         FieldValue::Null
     );
     assert_eq!(
-        cast::cast(CastType::CalendarDate, raw(&json!("abc"))),
+        cast::cast(CastType::CalendarDate, Some(&json!("abc"))),
         FieldValue::Null
     );
     assert_eq!(
-        cast::cast(CastType::CalendarDate, raw(&json!("20240516xx"))),
+        cast::cast(CastType::CalendarDate, Some(&json!("20240516xx"))),
         FieldValue::Null
     );
 }
@@ -193,11 +190,11 @@ fn calendar_date_rejects_garbage() {
 #[test]
 fn calendar_date_rejects_overflowing_dates() {
     assert_eq!(
-        cast::cast(CastType::CalendarDate, raw(&json!("2024-02-30"))),
+        cast::cast(CastType::CalendarDate, Some(&json!("2024-02-30"))),
         FieldValue::Null
     );
     assert_eq!(
-        cast::cast(CastType::CalendarDate, raw(&json!("2024-13-01"))),
+        cast::cast(CastType::CalendarDate, Some(&json!("2024-13-01"))),
         FieldValue::Null
     );
 }
@@ -205,7 +202,7 @@ fn calendar_date_rejects_overflowing_dates() {
 #[test]
 fn numeric_date_parses_ymd() {
     assert_eq!(
-        cast::cast(CastType::NumericDate, raw(&json!("20240516"))),
+        cast::cast(CastType::NumericDate, Some(&json!("20240516"))),
         midnight(2024, 5, 16)
     );
 }
@@ -214,7 +211,7 @@ fn numeric_date_parses_ymd() {
 fn numeric_date_rejects_non_eight_digit_strings() {
     for input in ["20240516T", "202405", "YYYYMMDD"] {
         assert_eq!(
-            cast::cast(CastType::NumericDate, raw(&json!(input))),
+            cast::cast(CastType::NumericDate, Some(&json!(input))),
             FieldValue::Null,
             "{input}"
         );
@@ -224,11 +221,11 @@ fn numeric_date_rejects_non_eight_digit_strings() {
 #[test]
 fn numeric_date_rejects_overflowing_dates() {
     assert_eq!(
-        cast::cast(CastType::NumericDate, raw(&json!("20240230"))),
+        cast::cast(CastType::NumericDate, Some(&json!("20240230"))),
         FieldValue::Null
     );
     assert_eq!(
-        cast::cast(CastType::NumericDate, raw(&json!("20241301"))),
+        cast::cast(CastType::NumericDate, Some(&json!("20241301"))),
         FieldValue::Null
     );
 }
@@ -236,7 +233,7 @@ fn numeric_date_rejects_overflowing_dates() {
 #[test]
 fn excluded_always_returns_null() {
     assert_eq!(
-        cast::cast(CastType::Excluded, raw(&json!("anything"))),
+        cast::cast(CastType::Excluded, Some(&json!("anything"))),
         FieldValue::Null
     );
 }

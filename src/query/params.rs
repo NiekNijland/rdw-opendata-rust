@@ -6,12 +6,13 @@ pub struct SoqlParams(Vec<(String, String)>);
 
 impl SoqlParams {
     /// Creates an empty parameter list.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Sets a parameter, replacing an existing one with the same key.
-    pub fn insert(&mut self, key: impl Into<String>, value: impl Into<String>) {
+    pub fn insert<S: Into<String>, T: Into<String>>(&mut self, key: S, value: T) {
         let key = key.into();
         let value = value.into();
         match self.0.iter_mut().find(|(existing, _)| *existing == key) {
@@ -26,6 +27,7 @@ impl SoqlParams {
     }
 
     /// The value of a parameter.
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&str> {
         self.0
             .iter()
@@ -34,11 +36,13 @@ impl SoqlParams {
     }
 
     /// Whether no parameters are set.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Number of parameters.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }

@@ -60,12 +60,11 @@ impl Field for RegisteredVehicleSpecialFeatureField {
 
     fn cast_type(self) -> CastType {
         match self {
-            Self::LicensePlate => CastType::String,
-            Self::SequenceNumber => CastType::Integer,
-            Self::SpecialFeatureCode => CastType::Integer,
-            Self::SpecialFeatureDescription => CastType::String,
-            Self::VariableText => CastType::String,
-            Self::Unit => CastType::String,
+            Self::LicensePlate
+            | Self::SpecialFeatureDescription
+            | Self::VariableText
+            | Self::Unit => CastType::String,
+            Self::SequenceNumber | Self::SpecialFeatureCode => CastType::Integer,
         }
     }
 }

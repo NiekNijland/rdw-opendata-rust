@@ -1,3 +1,5 @@
+//! Renders the generated Rust source for fields and records.
+
 use std::fmt::Write;
 
 use crate::overrides::{DatasetOverrides, FieldOverride};
@@ -28,7 +30,9 @@ fn banner(dataset: &DatasetOverrides) -> String {
     )
 }
 
-pub fn field_enum(dataset: &DatasetOverrides) -> String {
+/// Renders `src/fields/<dataset>.rs`.
+#[must_use]
+pub(crate) fn field_enum(dataset: &DatasetOverrides) -> String {
     let name = dataset.field_enum_name();
     let exposed: Vec<&FieldOverride> = dataset.exposed_fields().collect();
     let mut out = String::new();
@@ -71,47 +75,83 @@ pub fn field_enum(dataset: &DatasetOverrides) -> String {
     let _ = writeln!(out, "    ];");
     let _ = writeln!(out, "}}");
     let _ = writeln!(out);
-    let _ = writeln!(out, "impl Field for {name} {{");
-    let _ = writeln!(out, "    fn rdw_key(self) -> &'static str {{");
-    let _ = writeln!(out, "        match self {{");
-    for field in &exposed {
-        let _ = writeln!(
-            out,
-            "            Self::{} => {},",
-            field.variant,
-            quote(&field.key)
-        );
-    }
-    let _ = writeln!(out, "        }}");
-    let _ = writeln!(out, "    }}");
-    let _ = writeln!(out);
-    let _ = writeln!(out, "    fn name(self) -> &'static str {{");
-    let _ = writeln!(out, "        match self {{");
-    for field in &exposed {
-        let _ = writeln!(
-            out,
-            "            Self::{} => {},",
-            field.variant,
-            quote(&field.variant)
-        );
-    }
-    let _ = writeln!(out, "        }}");
-    let _ = writeln!(out, "    }}");
-    let _ = writeln!(out);
-    let _ = writeln!(out, "    fn cast_type(self) -> CastType {{");
-    let _ = writeln!(out, "        match self {{");
-    for field in &exposed {
-        let _ = writeln!(
-            out,
-            "            Self::{} => CastType::{},",
-            field.variant,
-            field.cast.variant()
-        );
-    }
-    let _ = writeln!(out, "        }}");
-    let _ = writeln!(out, "    }}");
-    let _ = writeln!(out, "}}");
+    write_field_impl(&mut out, &name, &exposed);
     out
+}
+
+const MAX_FUNCTION_LINES: usize = 80;
+const MAX_LINE_WIDTH: usize = 100;
+
+fn write_method(out: &mut String, signature: &str, opener: &str, body: &[String]) {
+    let lines: usize = body.iter().map(|line| line.lines().count()).sum();
+    if lines + 4 > MAX_FUNCTION_LINES {
+        let _ = writeln!(
+            out,
+            "    #[expect(clippy::too_many_lines, reason = \"generated exhaustive table\")]"
+        );
+    }
+    let _ = writeln!(out, "    {signature} {{");
+    let _ = writeln!(out, "        {opener} {{");
+    for line in body {
+        let _ = writeln!(out, "{line}");
+    }
+    let _ = writeln!(out, "        }}");
+    let _ = writeln!(out, "    }}");
+}
+
+fn match_arm(field: &FieldOverride, value: &str) -> String {
+    format!("            Self::{} => {value},", field.variant)
+}
+
+fn grouped_cast_arms(exposed: &[&FieldOverride]) -> Vec<String> {
+    let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
+    for field in exposed {
+        let cast = field.cast.variant();
+        match groups.iter_mut().find(|(existing, _)| *existing == cast) {
+            Some((_, variants)) => variants.push(&field.variant),
+            None => groups.push((cast, vec![&field.variant])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(cast, variants)| {
+            let patterns: Vec<String> = variants
+                .iter()
+                .map(|variant| format!("Self::{variant}"))
+                .collect();
+            let single = format!("            {} => CastType::{cast},", patterns.join(" | "));
+            if single.len() <= MAX_LINE_WIDTH {
+                return single;
+            }
+            format!(
+                "            {} => CastType::{cast},",
+                patterns.join("\n            | ")
+            )
+        })
+        .collect()
+}
+
+fn write_field_impl(out: &mut String, name: &str, exposed: &[&FieldOverride]) {
+    let _ = writeln!(out, "impl Field for {name} {{");
+    let keys: Vec<String> = exposed
+        .iter()
+        .map(|field| match_arm(field, &quote(&field.key)))
+        .collect();
+    write_method(out, "fn rdw_key(self) -> &'static str", "match self", &keys);
+    let _ = writeln!(out);
+    let names: Vec<String> = exposed
+        .iter()
+        .map(|field| match_arm(field, &quote(&field.variant)))
+        .collect();
+    write_method(out, "fn name(self) -> &'static str", "match self", &names);
+    let _ = writeln!(out);
+    write_method(
+        out,
+        "fn cast_type(self) -> CastType",
+        "match self",
+        &grouped_cast_arms(exposed),
+    );
+    let _ = writeln!(out, "}}");
 }
 
 fn from_row_expression(field: &FieldOverride) -> String {
@@ -128,7 +168,9 @@ fn from_row_expression(field: &FieldOverride) -> String {
     format!("cast::{function}(row.get({}))", quote(&field.key))
 }
 
-pub fn record(dataset: &DatasetOverrides) -> String {
+/// Renders `src/records/<dataset>.rs`.
+#[must_use]
+pub(crate) fn record(dataset: &DatasetOverrides) -> String {
     let name = &dataset.record;
     let field_enum = dataset.field_enum_name();
     let exposed: Vec<&FieldOverride> = dataset.exposed_fields().collect();
@@ -170,7 +212,7 @@ pub fn record(dataset: &DatasetOverrides) -> String {
         "/// Typed record for RDW dataset `{}`.",
         dataset.dataset_id
     );
-    let _ = writeln!(out, "#[derive(Debug, Clone, PartialEq, Default)]");
+    let _ = writeln!(out, "#[derive(Debug, Clone, PartialEq, Eq, Default)]");
     let _ = writeln!(out, "pub struct {name} {{");
     for field in &exposed {
         let _ = writeln!(out, "    /// RDW field `{}`.", field.key);
@@ -183,6 +225,13 @@ pub fn record(dataset: &DatasetOverrides) -> String {
     }
     let _ = writeln!(out, "}}");
     let _ = writeln!(out);
+    write_schema_static(&mut out, dataset);
+    write_record_impl(&mut out, name, &field_enum, &exposed);
+    out
+}
+
+fn write_schema_static(out: &mut String, dataset: &DatasetOverrides) {
+    let name = &dataset.record;
     let _ = writeln!(out, "static SCHEMA: DatasetSchema = DatasetSchema {{");
     let _ = writeln!(
         out,
@@ -222,6 +271,9 @@ pub fn record(dataset: &DatasetOverrides) -> String {
     let _ = writeln!(out, "    ],");
     let _ = writeln!(out, "}};");
     let _ = writeln!(out);
+}
+
+fn write_record_impl(out: &mut String, name: &str, field_enum: &str, exposed: &[&FieldOverride]) {
     let _ = writeln!(out, "impl Record for {name} {{");
     let _ = writeln!(out, "    type Field = {field_enum};");
     let _ = writeln!(out);
@@ -229,31 +281,33 @@ pub fn record(dataset: &DatasetOverrides) -> String {
     let _ = writeln!(out, "        &SCHEMA");
     let _ = writeln!(out, "    }}");
     let _ = writeln!(out);
-    let _ = writeln!(out, "    fn from_row(row: &Row) -> Self {{");
-    let _ = writeln!(out, "        Self {{");
-    for field in &exposed {
-        let _ = writeln!(
-            out,
-            "            {}: {},",
-            property_identifier(&field.property),
-            from_row_expression(field)
-        );
-    }
-    let _ = writeln!(out, "        }}");
-    let _ = writeln!(out, "    }}");
+    let assignments: Vec<String> = exposed
+        .iter()
+        .map(|field| {
+            format!(
+                "            {}: {},",
+                property_identifier(&field.property),
+                from_row_expression(field)
+            )
+        })
+        .collect();
+    write_method(out, "fn from_row(row: &Row) -> Self", "Self", &assignments);
     let _ = writeln!(out, "}}");
-    out
 }
 
-pub fn fields_mod(datasets: &[DatasetOverrides]) -> String {
+/// Renders `src/fields/mod.rs`.
+#[must_use]
+pub(crate) fn fields_mod(datasets: &[DatasetOverrides]) -> String {
     module_index(
         datasets,
         "Generated field enums, one per dataset.",
-        |dataset| dataset.field_enum_name(),
+        DatasetOverrides::field_enum_name,
     )
 }
 
-pub fn records_mod(datasets: &[DatasetOverrides]) -> String {
+/// Renders `src/records/mod.rs`.
+#[must_use]
+pub(crate) fn records_mod(datasets: &[DatasetOverrides]) -> String {
     module_index(
         datasets,
         "Generated typed records, one per dataset.",
@@ -261,10 +315,10 @@ pub fn records_mod(datasets: &[DatasetOverrides]) -> String {
     )
 }
 
-fn module_index(
+fn module_index<S: Fn(&DatasetOverrides) -> String>(
     datasets: &[DatasetOverrides],
     summary: &str,
-    exported: impl Fn(&DatasetOverrides) -> String,
+    exported: S,
 ) -> String {
     let mut sorted: Vec<&DatasetOverrides> = datasets.iter().collect();
     sorted.sort_by_key(|dataset| dataset.module_name());

@@ -1,6 +1,7 @@
 //! Port of `RelationsTest`.
+#![cfg(test)]
 
-mod common;
+pub mod common;
 
 use common::{SpyTransport, rdw};
 use rdw_opendata::records::{RegisteredVehicle, RegisteredVehicleBodywork};
@@ -17,7 +18,7 @@ fn vehicle(plate: &str) -> RegisteredVehicle {
     }
 }
 
-async fn assert_plate_filter(transport: &SpyTransport, dataset: &str) {
+fn assert_plate_filter(transport: &SpyTransport, dataset: &str) {
     let request = transport.last();
     assert_eq!(request.query_value("$where"), Some("kenteken = '6ZNS30'"));
     assert!(request.url().contains(&format!("/resource/{dataset}.json")));
@@ -34,7 +35,7 @@ async fn fuels_relation_filters_by_license_plate() {
         .await
         .unwrap();
 
-    assert_plate_filter(&transport, "8ys7-d773").await;
+    assert_plate_filter(&transport, "8ys7-d773");
 }
 
 #[tokio::test]
@@ -48,7 +49,7 @@ async fn axles_relation_filters_by_license_plate() {
         .await
         .unwrap();
 
-    assert_plate_filter(&transport, "3huj-srit").await;
+    assert_plate_filter(&transport, "3huj-srit");
 }
 
 #[tokio::test]
@@ -62,7 +63,7 @@ async fn bodyworks_relation_filters_by_license_plate() {
         .await
         .unwrap();
 
-    assert_plate_filter(&transport, "vezc-m2t6").await;
+    assert_plate_filter(&transport, "vezc-m2t6");
 }
 
 #[tokio::test]
@@ -76,7 +77,7 @@ async fn subcategories_relation_filters_by_license_plate() {
         .await
         .unwrap();
 
-    assert_plate_filter(&transport, "2ba7-embk").await;
+    assert_plate_filter(&transport, "2ba7-embk");
 }
 
 #[tokio::test]
@@ -90,7 +91,7 @@ async fn special_features_relation_filters_by_license_plate() {
         .await
         .unwrap();
 
-    assert_plate_filter(&transport, "7ug8-2dtt").await;
+    assert_plate_filter(&transport, "7ug8-2dtt");
 }
 
 #[tokio::test]
@@ -104,7 +105,7 @@ async fn track_sets_relation_filters_by_license_plate() {
         .await
         .unwrap();
 
-    assert_plate_filter(&transport, "3xwf-ince").await;
+    assert_plate_filter(&transport, "3xwf-ince");
 }
 
 #[tokio::test]

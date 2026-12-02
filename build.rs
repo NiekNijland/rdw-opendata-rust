@@ -1,5 +1,7 @@
 //! Makes every Markdown guide available to rustdoc's doctest runner.
 
+use std::fmt::Write as _;
+use std::io::Write as _;
 use std::{env, fs, io, path::Path};
 
 fn collect_pages(directory: &Path, pages: &mut Vec<std::path::PathBuf>) -> io::Result<()> {
@@ -15,7 +17,7 @@ fn collect_pages(directory: &Path, pages: &mut Vec<std::path::PathBuf>) -> io::R
 }
 
 fn main() -> io::Result<()> {
-    println!("cargo:rerun-if-changed=docs");
+    writeln!(io::stdout(), "cargo:rerun-if-changed=docs")?;
     let mut pages = Vec::new();
     collect_pages(Path::new("docs"), &mut pages)?;
     pages.sort();
@@ -23,16 +25,19 @@ fn main() -> io::Result<()> {
     let mut tests = String::new();
     for (index, path) in pages.iter().enumerate() {
         let path = fs::canonicalize(path)?;
-        tests.push_str(&format!(
-            "#[doc = include_str!({:?})]\nmod page_{index} {{}}\n",
-            path.to_str().ok_or_else(|| io::Error::new(
+        let path = path.to_str().ok_or_else(|| {
+            io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Documentation paths must be UTF-8"
-            ))?
-        ));
+                "Documentation paths must be UTF-8",
+            )
+        })?;
+        writeln!(
+            tests,
+            "#[doc = include_str!({path:?})]\nmod page_{index} {{}}"
+        )
+        .map_err(io::Error::other)?;
     }
-    fs::write(
-        Path::new(&env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR")).join("documentation.rs"),
-        tests,
-    )
+    let out_dir = env::var_os("OUT_DIR")
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Cargo did not set OUT_DIR"))?;
+    fs::write(Path::new(&out_dir).join("documentation.rs"), tests)
 }

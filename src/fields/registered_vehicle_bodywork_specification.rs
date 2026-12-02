@@ -55,11 +55,11 @@ impl Field for RegisteredVehicleBodyworkSpecificationField {
 
     fn cast_type(self) -> CastType {
         match self {
-            Self::LicensePlate => CastType::String,
-            Self::SequenceNumber => CastType::String,
-            Self::BodyworkCodeSequenceNumber => CastType::String,
-            Self::BodyworkCode => CastType::String,
-            Self::EuropeanBodyworkCodeDescription => CastType::String,
+            Self::LicensePlate
+            | Self::SequenceNumber
+            | Self::BodyworkCodeSequenceNumber
+            | Self::BodyworkCode
+            | Self::EuropeanBodyworkCodeDescription => CastType::String,
         }
     }
 }

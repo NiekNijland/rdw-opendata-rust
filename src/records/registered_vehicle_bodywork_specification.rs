@@ -9,7 +9,7 @@ use crate::fields::RegisteredVehicleBodyworkSpecificationField;
 use crate::schema::{CastType, DatasetSchema, FieldDescriptor};
 
 /// Typed record for RDW dataset `jhie-znh9`.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RegisteredVehicleBodyworkSpecification {
     /// RDW field `kenteken`.
     pub license_plate: Option<String>,

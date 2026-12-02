@@ -8,6 +8,7 @@ use crate::config::Configuration;
 use crate::datasets::DatasetId;
 use crate::error::Error;
 use crate::rdw::Rdw;
+use crate::transport::HttpTransport;
 
 /// Test double for [`Rdw`], backed by a [`FakeTransport`].
 ///
@@ -64,9 +65,11 @@ impl Deref for FakeRdw {
 
 impl FakeRdw {
     /// Creates a fake with no seeded rows.
+    #[must_use]
     pub fn new() -> Self {
         let transport = Arc::new(FakeTransport::new());
-        let rdw = Rdw::with_transport(Configuration::default(), Arc::clone(&transport) as _);
+        let shared: Arc<dyn HttpTransport> = Arc::<FakeTransport>::clone(&transport);
+        let rdw = Rdw::with_transport(Configuration::default(), shared);
         Self { rdw, transport }
     }
 
@@ -74,7 +77,7 @@ impl FakeRdw {
     ///
     /// Values that are not JSON objects are ignored.
     #[must_use]
-    pub fn with_rows(self, dataset: DatasetId, rows: impl IntoIterator<Item = Value>) -> Self {
+    pub fn with_rows<S: IntoIterator<Item = Value>>(self, dataset: DatasetId, rows: S) -> Self {
         self.transport.set_rows(
             dataset.as_str(),
             rows.into_iter()
@@ -89,13 +92,13 @@ impl FakeRdw {
 
     /// Seeds rows for the registered vehicles dataset.
     #[must_use]
-    pub fn with_registered_vehicles(self, rows: impl IntoIterator<Item = Value>) -> Self {
+    pub fn with_registered_vehicles<S: IntoIterator<Item = Value>>(self, rows: S) -> Self {
         self.with_rows(DatasetId::RegisteredVehicles, rows)
     }
 
     /// Seeds rows for the registered vehicle fuels dataset.
     #[must_use]
-    pub fn with_registered_vehicle_fuels(self, rows: impl IntoIterator<Item = Value>) -> Self {
+    pub fn with_registered_vehicle_fuels<S: IntoIterator<Item = Value>>(self, rows: S) -> Self {
         self.with_rows(DatasetId::RegisteredVehicleFuels, rows)
     }
 
@@ -121,6 +124,7 @@ impl FakeRdw {
     }
 
     /// Every request served so far, for assertions.
+    #[must_use]
     pub fn recorded_requests(&self) -> Vec<RecordedRequest> {
         self.transport.recorded_requests()
     }

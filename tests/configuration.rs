@@ -1,4 +1,5 @@
 //! Port of `ConfigurationTest`.
+#![cfg(test)]
 
 use std::time::Duration;
 
