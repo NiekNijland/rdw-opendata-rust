@@ -1,0 +1,46 @@
+[package]
+name = "rdw-opendata"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+authors = ["NiekNijland <niekjnijland@gmail.com>"]
+description = "A typed client for the RDW Open Data Voertuigen datasets"
+license = "MIT"
+repository = "https://github.com/NiekNijland/rdw-opendata-rust"
+readme = "README.md"
+keywords = ["rdw", "opendata", "socrata", "vehicles", "soql"]
+categories = ["api-bindings", "web-programming::http-client"]
+include = ["/src/", "/tests/", "/build.rs", "/docs/", "/schema/", "/metadata/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
+publish = false
+
+[workspace]
+members = ["xtask"]
+default-members = [".", "xtask"]
+
+[features]
+default = []
+testing = []
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+serde_json = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+return_self_not_must_use = "warn"
+redundant_clone = "warn"
+needless_collect = "warn"
+
+[profile.release]
+lto = "thin"
+strip = true
